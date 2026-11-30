@@ -903,3 +903,16 @@ def test_no_cloud_run_o_log_sai_em_json_e_na_maquina_em_texto():
     assert isinstance(api.saida_de_log(nuvem=True).formatter, api.LogJson)
     local = api.saida_de_log(nuvem=False).formatter
     assert local is not None and not isinstance(local, api.LogJson)
+
+
+def test_quem_pediu_sai_do_token_como_o_cloud_run_entrega():
+    # O Cloud Run repassa o token com o esquema em minúsculas e a assinatura
+    # trocada (conferido num serviço de teste); com X-Serverless-Authorization
+    # ele chega nesse cabeçalho no lugar do Authorization
+    conta = "airflow-orquestrador@p.iam.gserviceaccount.com"
+    cabecalho, carga, _ = _jwt(conta).split(".")
+    entregue = f"bearer {cabecalho}.{carga}.SIGNATURE_REMOVED_BY_GOOGLE"
+
+    assert api.solicitante(entregue) == conta
+    assert api.solicitante(f"Bearer {cabecalho}.{carga}.x") == conta
+    assert api.solicitante("Basic dXN1YXJpbzpzZW5oYQ==") is None

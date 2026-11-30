@@ -37,10 +37,12 @@ class LogJson(logging.Formatter):
 def solicitante(autorizacao: str | None) -> str | None:
     """O e-mail no token de quem chamou: a conta dos workers do Dataflow, a do
     Job do batch, uma pessoa. A API é privada, então o Cloud Run já validou o
-    token antes de repassá-lo; aqui só se lê a carga."""
-    if not autorizacao or not autorizacao.startswith("Bearer "):
+    token antes de repassá-lo; aqui só se lê a carga. Ele chega como
+    `bearer <cabeçalho>.<carga>.SIGNATURE_REMOVED_BY_GOOGLE`."""
+    esquema, _, token = (autorizacao or "").partition(" ")
+    if esquema.lower() != "bearer":
         return None
-    partes = autorizacao.removeprefix("Bearer ").split(".")
+    partes = token.strip().split(".")
     if len(partes) != 3:
         return None
     carga = partes[1] + "=" * (-len(partes[1]) % 4)

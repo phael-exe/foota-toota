@@ -182,7 +182,10 @@ def criar_app(
         (X-Origem: dataflow, repredicao_diaria...) e o trace da requisição."""
         cabecalhos = request.headers
         return {
-            "solicitante": solicitante(cabecalhos.get("authorization")),
+            "solicitante": solicitante(
+                cabecalhos.get("authorization")
+                or cabecalhos.get("x-serverless-authorization")
+            ),
             "origem": cabecalhos.get("x-origem"),
             **trace(cabecalhos.get("x-cloud-trace-context"), cfg.projeto),
         }
