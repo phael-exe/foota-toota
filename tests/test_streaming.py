@@ -402,10 +402,11 @@ def test_resposta_malformada_vira_falha_e_a_linha_segue(corpo):
 
 class SessaoHttp:
     def __init__(self, erro=None):
-        self.erro, self.posts = erro, []
+        self.erro, self.posts, self.cabecalhos = erro, [], []
 
-    def post(self, url, json, timeout):
+    def post(self, url, json, timeout, headers=None):
         self.posts.append((url, json, timeout))
+        self.cabecalhos.append(headers)
         if self.erro:
             raise self.erro
 
@@ -433,6 +434,14 @@ def test_enviar_http_manda_o_lote_e_traduz_timeout():
         SessaoHttp(requests.ConnectionError()), "https://api"
     )
     assert fora([]) == (0, {"motivo": "conexao"})
+
+
+def test_enviar_http_diz_a_api_que_o_pedido_vem_do_dataflow():
+    # O Dataflow e o Job do batch chamam a API com a mesma conta: no log de
+    # cada predição, a origem é o que os separa
+    s = SessaoHttp()
+    pipeline.enviar_http(s, "https://api")([{"match_id": "m"}])
+    assert s.cabecalhos == [{"X-Origem": "dataflow"}]
 
 
 def test_enviar_http_traduz_outros_erros_de_rede_e_de_token():

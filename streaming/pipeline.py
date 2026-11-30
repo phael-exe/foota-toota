@@ -405,7 +405,11 @@ def enviar_http(sessao: Any, url: str, timeout=TIMEOUT_S) -> Enviar:
     def enviar(pedidos: list[dict]) -> tuple[int, dict | None]:
         try:
             resp = sessao.post(
-                destino, json={"pedidos": pedidos}, timeout=timeout
+                destino,
+                json={"pedidos": pedidos},
+                timeout=timeout,
+                # Vai para o log de cada predição na API (quem pediu)
+                headers={"X-Origem": "dataflow"},
             )
         except requests.Timeout:
             return 0, {"motivo": "timeout"}
