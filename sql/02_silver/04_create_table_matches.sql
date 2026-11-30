@@ -276,10 +276,11 @@ deduped AS (
 ),
 
 -- A game held by several sources under different match ids is one (league, season, home, away):
--- a domestic league is a double round robin. Keep its finished version first, then the source
+-- a domestic league is a double round robin. Keep its finished version first, from the source
 -- ranked first for the league: the longest history for the Brasileirao, the Big Balls ids of the
--- PoC for the EPL, the stats and odds of Football-Data.co.uk elsewhere. Football-Data.org fills
--- what the files do not hold yet: fixtures, and results newer than the last file. Outside the
+-- PoC for the EPL, the stats and odds of Football-Data.co.uk elsewhere. A game not played yet
+-- comes from Football-Data.org, which follows the fixture changes, and so do results newer than
+-- the last file. Outside the
 -- Brasileirao, rows of one source are never dropped against each other (the Scottish split and
 -- the Belgian play-offs repeat a fixture within a season). The Champions League has a single
 -- source and a knockout phase, so it is kept as it comes.
@@ -316,7 +317,8 @@ fixtures AS (
             ORDER BY status = 'finished' DESC, source_rank
         ) AS fixture_rn,
         MIN(IF(status = 'finished', source_rank, NULL)) OVER fixture AS best_finished_rank,
-        MIN(source_rank) OVER fixture AS best_rank
+        MIN(source_rank) OVER fixture AS best_rank,
+        LOGICAL_OR(source_id = 'football_data_org') OVER fixture AS has_fdorg
     FROM fixture_rounds
     WINDOW fixture AS (PARTITION BY league_id, season, home_team_id, away_team_id)
 )
@@ -349,8 +351,12 @@ SELECT
     CASE
         WHEN league_id = 'champions_league' THEN TRUE
         WHEN league_id = 'brasileirao_serie_a' THEN fixture_rn = 1
-        ELSE source_rank = COALESCE(best_finished_rank, best_rank)
-             AND (best_finished_rank IS NULL OR status = 'finished')
+        WHEN best_finished_rank IS NOT NULL THEN
+            source_rank = best_finished_rank AND status = 'finished'
+        -- Not played yet: Football-Data.org follows the TV picks and postponements; the files
+        -- and the Big Balls snapshot keep the fixture list as first published (check S26)
+        WHEN has_fdorg THEN source_id = 'football_data_org'
+        ELSE source_rank = best_rank
     END AS kept
 FROM fixtures;
 
