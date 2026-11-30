@@ -2,13 +2,13 @@
 
 Guia direto para manter a plataforma sincronizada com os dados do Foota Toota — tanto na atualização diária (**bucket público**) quanto em **tempo real** (**BigQuery**).
 
-> **Situação dos dados na origem (conferida em 16/11/2026):**
-> O bucket `gs://foota-toota-505511` está **público** (`HTTP 200` anônimo e `Cache-Control: no-cache` em todos os 12 arquivos e no `_manifest.json`) e atualizado até a última exportação (`version: 20261116T143751Z`, `16/11/2026 11:37` de Brasília).
-> - **Brasileirão (`brasileirao_serie_a` / `BSA`):** todos os 341 jogos já disputados até `14/11/2026` estão como `finished` com placar (incluindo `Mirassol 0 x 0 Atlético-MG` e `Chapecoense 0 x 2 Vasco`), 39 agendados a partir de `18/11/2026`, e `silver/standings.parquet` batendo 100% na rodada 35 (Flamengo 76 pts em 34j, Palmeiras 73 em 34j, Atlético-MG 51 em 35j, Mirassol 41 em 35j).
-> - **Champions League (`champions_league` / `CL`):** atualizada — 72 jogos `finished` (rodadas 1–4 até `04/11/2026`), 72 `scheduled` (rodadas 5–8 de `24/11/2026` a `27/01/2027`) e os 36 clubes em `silver/standings.parquet` com 4 jogos disputados (`current_matchday = 5`: PSG 12 pts, Real Madrid 12, Arsenal 10).
-> - **Demais ligas europeias:** todas atualizadas até `07–08/11/2026` (pausa de Data FIFA; próximos jogos entre `20` e `27/11/2026`): `epl` (100 encerrados / 280 agendados; Arsenal 27 pts), `la_liga` (119 / 260 + 1 cancelado; Barcelona 33), `bundesliga` (81 / 225; Bayern 21), `serie_a` (110 / 270; Lazio 29), `ligue_1` (90 / 216; PSG 23), `eredivisie` (108 / 198; PSV 26), `primeira_liga` (98 / 208; Porto 33) e `championship` (180 / 372; Birmingham 29). `belgian_pro_league` (99) e `scottish_premiership` (75) vêm só do Football-Data.co.uk até `08/11/2026` (sem jogos futuros nem linhas em `standings`).
->
-> Se a classificação ou alguns placares ainda aparecem desatualizados na tela, **não é falta de dado nem bloqueio do bucket**: algum ponto da plataforma está servindo cache/amostra antiga, recarregando só parte dos 12 arquivos ou filtrando com chave incorreta (veja a seção [Por que classificação ou jogos podem parecer desatualizados](#por-que-classificação-ou-jogos-podem-parecer-desatualizados)).
+> **Situação dos dados na origem (conferida em 30/11/2026):**
+> - O bucket `gs://foota-toota-505511` é público (`HTTP 200` anônimo, `Cache-Control: no-cache`), com 12 ligas em `silver/matches.parquet`.
+> - **Predições do modelo em 9 ligas**, todas em `gold/predictions.parquet`: `brasileirao_serie_a`, `epl`, `serie_a`, `la_liga`, `bundesliga`, `ligue_1`, `eredivisie`, `primeira_liga` e `championship`. Um modelo por liga no Vertex AI Model Registry; a repredição diária prevê os jogos dos próximos 7 dias, e o streaming prevê na hora cada jogo novo que o coletor vê. Escócia, Bélgica e Champions ficam sem predição (nenhuma fonte traz os jogos futuros das duas primeiras; a Champions não tem histórico de treino).
+> - **Ids da Premier League:** desde 30/11, um jogo por jogar fica com o id do Football-Data.org (`fdorg_*`), que acompanha as mudanças de data e horário da TV (antes ficava com o id da Big Balls e o horário da tabela original: 88 dos 266 jogos estavam com outro horário). Encerrado, o jogo passa ao id do Football-Data.co.uk (`fduk_E0_*`) ou da Big Balls, como antes. As predições sempre saem no `match_id` que a silver tem no dia da exportação.
+> - **Predições de jogos encerrados:** a predição guarda o id da época em que foi feita, e `gold.predicoes_publicas` a leva ao id que a silver tem hoje (`gold.partidas_ids`). Os jogos encerrados da Premier League não perdem mais a predição.
+
+Uma liga nova com modelo aparece em `gold/predictions.parquet` com o mesmo esquema; uma liga nova nas partidas aparece em `silver/matches.parquet`. Nenhuma das duas exige mudança no contrato.
 
 ---
 
@@ -38,9 +38,8 @@ O pipeline diário (`batch_diario`) roda todos os dias às **09:00 UTC** (**06:0
 | `silver/match_goals.parquet` | Gols por minuto | Subconjunto histórico |
 | `silver/match_tactics.parquet` | Formações táticas e técnicos | Subconjunto histórico |
 | `silver/match_weather.parquet` | Clima na arena | Subconjunto histórico |
-| `gold/match_features_brasileirao.parquet` | Features por partida do Brasileirão | Inclui `elo_*`, `odds_p_*`, `features_ate` |
-| `gold/match_features_epl.parquet` | Features por partida da Premier League | Mesma estrutura da gold do Brasileirão |
-| `gold/predictions.parquet` | Predições (`gold.predicoes_publicas`) | Já vem no `match_id` da `silver.matches` |
+| `gold/match_features_<liga>.parquet` | Features por partida de cada uma das 9 ligas com modelo (`brasileirao`, `epl`, `serie_a`, `la_liga`, `bundesliga`, `ligue_1`, `eredivisie`, `primeira_liga`, `championship`) | Inclui `elo_*`, `odds_p_*`, `features_ate` |
+| `gold/predictions.parquet` | Predições das 9 ligas (`gold.predicoes_publicas`) | Uma por jogo, já no `match_id` da `silver.matches`, com `league_id`, `model_name`, `model_version`, `prob_*`, `predicted_at`, `mode`, `prevista_antes_do_jogo` e `prediction_id` |
 
 4. **Troca atômica e `/api/futebol/versao`:** só passe o ponteiro/banco da aplicação para a nova carga e passe a responder a nova `version` em `GET /api/futebol/versao` (com `"amostra": false`) **depois** que todos os 12 arquivos tiverem sido carregados com sucesso.
 5. **Se usar Cloud Run com múltiplas instâncias ou DuckDB local:** garanta que o reload atualize o armazenamento compartilhado (ou ocorra em memória em cada instância quando `version` mudar), inclusive o índice/base usada pelo **chat**.
@@ -73,9 +72,8 @@ Ao conferir os dados no bucket e na plataforma, estes são os pontos para checar
    - Se alguma consulta faz `CAST(round AS INT)` sem `TRY_CAST` ou filtra por formato fixo, jogos novos ou antigos da EPL somem ou quebram ordenação. Prefira ordenar por `kickoff_utc`.
 4. **Selo de predições e números do modelo:**
    - Em `gold/predictions.parquet`, predições com `mode = 'live'` ou `mode = 'lote'` são **predições reais** (não são simuladas). Só devem aparecer como prova pré-jogo quando `prevista_antes_do_jogo = true` (ou `features_antes_do_jogo = true` no `replay`).
-   - Os números atuais de avaliação em `TEST` (v3, com Elo, descanso e odds) são:
-     - **Brasileirão (`brasileirao_serie_a`):** acurácia **53,6%** / log loss **0,976** (mercado: 53,3% / 0,978).
-     - **Premier League (`epl`):** acurácia **47,9%** / log loss **1,024** (mercado: 48,1% / 1,023).
+   - Os números de avaliação em `TEST` de cada liga (acurácia, log loss, baselines e o mercado) estão na seção Modelo do [README](../../README.md#modelo). Exemplos: Brasileirão v4 com **53,4%** (mercado 53,1%), Premier League v3 com **48,0%** (mercado 48,2%), Serie A v1 com **57,8%** (sempre mandante 41,2%).
+   - O `prediction_id` de cada predição é o mesmo do log da API no Cloud Logging (`jsonPayload.prediction_id`): dá para ir da tela à chamada que a gerou.
 5. **Ligas disponíveis (`league_id`):** hoje existem **12** ligas em `silver/matches.parquet`:
    `brasileirao_serie_a`, `epl`, `la_liga`, `serie_a`, `bundesliga`, `ligue_1`, `champions_league`, `championship`, `eredivisie`, `primeira_liga`, `belgian_pro_league`, `scottish_premiership`.
 
