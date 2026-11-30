@@ -61,10 +61,18 @@ def test_views_criadas_depois_do_que_leem():
 
 def test_run_sh_cria_a_tabela_antes_do_alter_em_qualquer_locale(tmp_path):
     import os
+    import shutil
     import subprocess
 
+    # Uma cópia fora do repositório: o run.sh lê o .env da raiz dele, que
+    # poria o projeto e o bq de verdade por cima dos falsos daqui
+    sql = tmp_path / "sql"
+    sql.mkdir()
+    shutil.copy2(RAIZ / "sql" / "run.sh", sql / "run.sh")
+    shutil.copytree(SQL, sql / "10_stream")
+    chamadas = tmp_path / "chamadas"
     bq = tmp_path / "bq"
-    bq.write_text("#!/bin/sh\ncat >/dev/null\n")
+    bq.write_text(f"#!/bin/sh\ncat >/dev/null\necho bq >> '{chamadas}'\n")
     bq.chmod(0o755)
     env = {
         **os.environ,
@@ -75,12 +83,15 @@ def test_run_sh_cria_a_tabela_antes_do_alter_em_qualquer_locale(tmp_path):
         "BQ_BIN": str(bq),
     }
     saida = subprocess.run(
-        [str(RAIZ / "sql" / "run.sh"), str(SQL)],
+        [str(sql / "run.sh"), str(sql / "10_stream")],
         env=env,
         capture_output=True,
         text=True,
         check=True,
     ).stdout
+    # cada arquivo foi para o bq falso, nenhum para o BigQuery
+    arquivos = len(list(SQL.glob("*.sql")))
+    assert chamadas.read_text().splitlines() == ["bq"] * arquivos
     ordem = [
         linha[4:] for linha in saida.splitlines() if linha.startswith("=== ")
     ]
