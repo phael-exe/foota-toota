@@ -18,6 +18,7 @@ ESPERADOS = {
     "dataflow_liga_desliga",
     "streaming_janela",
     "batch_diario",
+    "treino_semanal",
 }
 
 
@@ -69,3 +70,10 @@ def test_janela_do_streaming_decide_antes_de_ligar_ou_desligar(bag):
     decidir = dag.get_task("decidir")
     assert decidir.downstream_task_ids == {"ligar", "desligar"}
     assert all(dag.get_task(t).retries == 0 for t in ("ligar", "desligar"))
+
+
+def test_treino_semanal_roda_depois_do_batch_e_sem_retry(bag):
+    dag = bag.dags["treino_semanal"]
+    # segunda 10:00 UTC: o batch_diario das 09:00 já atualizou a gold
+    assert dag.schedule == "0 10 * * 1"
+    assert dag.get_task("retreino").retries == 0

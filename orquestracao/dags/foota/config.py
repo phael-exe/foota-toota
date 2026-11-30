@@ -13,6 +13,7 @@ JOB_COLETOR = "foota-toota-coletor"
 JOB_NOTICIAS = "foota-toota-news-job"
 JOB_BATCH = "foota-toota-batch"
 JOB_STATS = "foota-toota-stats-job"
+JOB_TREINO = "foota-toota-treino"
 JOB_DATAFLOW = "foota-toota-partidas"
 API = "modelo-api"
 

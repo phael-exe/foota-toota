@@ -1,8 +1,8 @@
 """Saúde do pipeline a cada 15 minutos.
 
 - `api_modelo`: o `/health` da API do modelo responde e carregou as ligas;
-- `jobs_cloud_run`: nenhuma execução do coletor, notícias, estatísticas ou
-  batch falhou nos últimos 30 minutos;
+- `jobs_cloud_run`: nenhuma execução do coletor, notícias, estatísticas,
+  batch ou retreino falhou nos últimos 30 minutos;
 - `dataflow`: o último job do streaming não falhou;
 - `atraso_predicao`: com o Dataflow ligado, nenhum evento de jogo agendado
   espera mais de 10 minutos pela predição. Com o Dataflow desligado, é pulada:
@@ -28,6 +28,7 @@ from foota.config import (
     JOB_COLETOR,
     JOB_NOTICIAS,
     JOB_STATS,
+    JOB_TREINO,
     PROJETO,
     REGIAO,
     TIMEOUT_HEALTH_S,
@@ -89,7 +90,13 @@ def saude():
 
         cliente = run_v2.ExecutionsClient(credentials=credenciais())
         execucoes = []
-        for job in (JOB_COLETOR, JOB_NOTICIAS, JOB_STATS, JOB_BATCH):
+        for job in (
+            JOB_COLETOR,
+            JOB_NOTICIAS,
+            JOB_STATS,
+            JOB_BATCH,
+            JOB_TREINO,
+        ):
             pai = f"projects/{PROJETO}/locations/{REGIAO}/jobs/{job}"
             for e in islice(cliente.list_executions(parent=pai), 20):
                 execucoes.append(

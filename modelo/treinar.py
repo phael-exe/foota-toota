@@ -640,6 +640,10 @@ def experimento(
     return run
 
 
+def codigo_de_saida(reprovadas: int, reprovar_e_erro: bool) -> int:
+    return 1 if reprovadas and reprovar_e_erro else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     cfg = api.Config.do_ambiente()
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -652,6 +656,11 @@ def main(argv: list[str] | None = None) -> int:
         help="treina e avalia, sem subir nem registrar nada",
     )
     parser.add_argument("--saida", type=Path, help="grava o model.joblib aqui")
+    parser.add_argument(
+        "--reprovacao-nao-falha",
+        action="store_true",
+        help="sai com 0 mesmo com liga reprovada (o retreino agendado)",
+    )
     parser.add_argument(
         "--bucket",
         default=api.ambiente().get("MODELOS_BUCKET")
@@ -726,7 +735,8 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as erro:
             # O registro (se houve) já valeu; só o histórico ficou sem o run
             print(f"aviso: run do Experiments não gravado: {erro}")
-    return 1 if reprovadas else 0
+    print(f"{len(args.ligas) - reprovadas} aprovadas, {reprovadas} reprovadas")
+    return codigo_de_saida(reprovadas, not args.reprovacao_nao_falha)
 
 
 if __name__ == "__main__":

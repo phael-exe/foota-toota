@@ -618,3 +618,11 @@ def test_composto_com_reserva_de_outras_features_mede_test_na_uniao():
     assert relatorio["features"] == uniao
     assert relatorio["teste"]["modelo"]["n"] == 100
     assert relatorio["teste"]["sem_odds"]["n"] == 100
+
+
+def test_reprovar_so_e_erro_quando_pedido():
+    # À mão, uma liga reprovada sai com erro, para chamar atenção; no retreino
+    # agendado é um resultado esperado (fica no Experiments) e não um defeito
+    assert treinar.codigo_de_saida(reprovadas=1, reprovar_e_erro=True) == 1
+    assert treinar.codigo_de_saida(reprovadas=0, reprovar_e_erro=True) == 0
+    assert treinar.codigo_de_saida(reprovadas=2, reprovar_e_erro=False) == 0
