@@ -65,3 +65,47 @@ def test_arquivo_ausente_nao_derruba_o_outro():
 def test_premier_league_tem_historico_de_odds_desde_2014():
     temporadas = {nome for _, nome in fb.EPL_HISTORICO}
     assert "2014-2015" in temporadas and "2021-2022" in temporadas
+
+
+# --- Football-Data.org: 10 requisições por minuto ---------------------------
+
+
+def _cliente(respostas: list):
+    import httpx
+
+    fila = list(respostas)
+
+    def responder(request: httpx.Request) -> httpx.Response:
+        return fila.pop(0)
+
+    return httpx.Client(transport=httpx.MockTransport(responder))
+
+
+def test_429_espera_o_que_a_api_manda_e_tenta_de_novo():
+    import httpx
+
+    esperas: list[float] = []
+    cliente = _cliente(
+        [
+            httpx.Response(429, headers={"X-RequestCounter-Reset": "7"}),
+            httpx.Response(200, json={"matches": []}),
+        ]
+    )
+
+    resp = fb.get_fdorg(cliente, "https://api/x", {}, dormir=esperas.append)
+
+    assert resp.status_code == 200
+    assert esperas == [8]
+
+
+def test_429_insistente_devolve_a_ultima_resposta_sem_laco_infinito():
+    import httpx
+
+    esperas: list[float] = []
+    cliente = _cliente([httpx.Response(429) for _ in range(3)])
+
+    resp = fb.get_fdorg(cliente, "https://api/x", {}, dormir=esperas.append)
+
+    assert resp.status_code == 429
+    # sem o cabeçalho, espera o minuto inteiro; a última tentativa não espera
+    assert esperas == [61, 61]

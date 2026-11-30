@@ -36,6 +36,7 @@ import os
 import subprocess
 import time
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -397,6 +398,27 @@ def fetch_brasileirao_dataset(client: httpx.Client, state: dict) -> int:
     return 0
 
 
+def get_fdorg(
+    client: httpx.Client,
+    url: str,
+    headers: dict[str, str],
+    dormir: Callable[[float], None] = time.sleep,
+    tentativas: int = 3,
+) -> httpx.Response:
+    """GET no Football-Data.org que espera o limite de 10 requisições por
+    minuto liberar (X-RequestCounter-Reset diz quantos segundos faltam) e
+    tenta de novo. O coletor ao vivo divide a mesma chave a cada 5 minutos,
+    então um 429 aqui é esperado, não um erro. Devolve a última resposta."""
+    for tentativa in range(tentativas):
+        resp = client.get(url, headers=headers, timeout=25.0)
+        if resp.status_code != 429 or tentativa == tentativas - 1:
+            return resp
+        espera = int(resp.headers.get("X-RequestCounter-Reset", "60")) + 1
+        print(f"  ⚠ limite de requisições; esperando {espera}s")
+        dormir(espera)
+    raise AssertionError("inalcançável")
+
+
 def fetch_football_data_org(
     client: httpx.Client, api_key: str, state: dict
 ) -> int:
@@ -428,7 +450,7 @@ def fetch_football_data_org(
 
         url = f"https://api.football-data.org/v4/competitions/{code}/matches"
         try:
-            resp = client.get(url, headers=headers, timeout=25.0)
+            resp = get_fdorg(client, url, headers)
             if resp.status_code == 200:
                 payload = resp.json()
                 matches = payload.get("matches", [])
@@ -439,9 +461,6 @@ def fetch_football_data_org(
                         f.write(json.dumps(m, ensure_ascii=False) + "\n")
                 total_matches += len(matches)
                 print(f"  ✓ {name} ({code}): {len(matches)} partidas")
-            elif resp.status_code == 429:
-                print(f"  ⚠ Rate limit atingido em {code}. Aguardando 15s...")
-                time.sleep(15)
             else:
                 print(f"  ✗ {name} ({code}): status {resp.status_code}")
         except Exception as e:
