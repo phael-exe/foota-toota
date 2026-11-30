@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+import math
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -180,7 +181,95 @@ def validar(estimador: Any, features: Sequence[str] = FEATURES) -> Any:
         raise SemModeloError(
             f"o modelo espera {esperadas} features, a lista tem {len(features)}"
         )
+    proprias = getattr(estimador, "features", None)
+    if proprias is not None and tuple(proprias) != tuple(features):
+        raise SemModeloError(
+            "a lista de features não coincide com a do estimador"
+        )
     return estimador
+
+
+def _presente(valor: Any) -> bool:
+    return valor is not None and not math.isnan(float(valor))
+
+
+class Composto:
+    """Estimador que escolhe por linha entre dois modelos: usa `com` quando
+    todas as features `obrigatorias` estão presentes e `sem` quando falta
+    alguma (None ou NaN)."""
+
+    def __init__(
+        self,
+        com: Any,
+        features_com: Sequence[str],
+        sem: Any,
+        features_sem: Sequence[str],
+        obrigatorias: Sequence[str] | None = None,
+    ) -> None:
+        validar(com, features_com)
+        validar(sem, features_sem)
+        extras = tuple(f for f in features_com if f not in set(features_sem))
+        chaves = tuple(obrigatorias) if obrigatorias is not None else extras
+        if not chaves:
+            raise ValueError(
+                "Composto precisa de ao menos uma feature obrigatória"
+            )
+        faltam = [f for f in chaves if f not in features_com]
+        if faltam:
+            raise ValueError(f"obrigatórias fora de features_com: {faltam}")
+
+        self.com = com
+        self.features_com = tuple(features_com)
+        self.sem = sem
+        self.features_sem = tuple(features_sem)
+        self.obrigatorias = chaves
+        self.features = tuple(dict.fromkeys((*features_com, *features_sem)))
+        self.classes_ = tuple(str(c) for c in com.classes_)
+        self.n_features_in_ = len(self.features)
+
+        self._idx_com = tuple(self.features.index(f) for f in self.features_com)
+        self._idx_sem = tuple(self.features.index(f) for f in self.features_sem)
+        self._idx_chaves = tuple(
+            self.features.index(f) for f in self.obrigatorias
+        )
+        sem_classes = [str(c) for c in sem.classes_]
+        self._ordem_sem = tuple(sem_classes.index(c) for c in self.classes_)
+
+    def predict_proba(self, x: Sequence[Sequence[float]]) -> list[list[float]]:
+        linhas = list(x)
+        if not linhas:
+            return []
+        com_idx: list[int] = []
+        sem_idx: list[int] = []
+        for i, linha in enumerate(linhas):
+            if len(linha) != self.n_features_in_:
+                esperadas = self.n_features_in_
+                raise ValueError(
+                    f"esperava {esperadas} features, veio {len(linha)}"
+                )
+            if all(_presente(linha[k]) for k in self._idx_chaves):
+                com_idx.append(i)
+            else:
+                sem_idx.append(i)
+
+        saida: list[list[float]] = [[] for _ in linhas]
+        if com_idx:
+            entrada = [
+                [float(linhas[i][k]) for k in self._idx_com] for i in com_idx
+            ]
+            for pos, probas in zip(
+                com_idx, self.com.predict_proba(entrada), strict=True
+            ):
+                saida[pos] = [float(p) for p in probas]
+        if sem_idx:
+            entrada = [
+                [float(linhas[i][k]) for k in self._idx_sem] for i in sem_idx
+            ]
+            for pos, probas in zip(
+                sem_idx, self.sem.predict_proba(entrada), strict=True
+            ):
+                saida[pos] = [float(probas[k]) for k in self._ordem_sem]
+        return saida
 
 
 class Modelos:

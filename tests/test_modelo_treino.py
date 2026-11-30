@@ -476,3 +476,121 @@ def test_experimento_grava_o_run_sem_tensorboard(monkeypatch):
         "end_run",
     ]
     assert chamadas[2] == ("start_run", run, True)
+
+
+# --- composto e regime sem odds ---------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("modelo_sem", "campeao_sem", "modelo_com", "campeao_com", "aprovado"),
+    [
+        (1.00, 1.00, 0.98, 0.98, False),  # empata nos dois regimes
+        (1.00, 1.01, 0.98, 0.98, True),  # empata com odds e melhora sem odds
+        (1.00, 1.01, 0.99, 0.98, False),  # piora com odds
+        (1.02, 1.01, 0.97, 0.98, False),  # piora sem odds
+    ],
+)
+def test_decidir_com_regime_sem_odds(
+    modelo_sem, campeao_sem, modelo_com, campeao_com, aprovado
+):
+    motivos = treinar.decidir(
+        {"acuracia": 0.50, "log_loss": modelo_com},
+        0.45,
+        {"log_loss": 1.05},
+        {"log_loss": campeao_com},
+        {"acuracia": 0.48, "log_loss": modelo_sem},
+        {"log_loss": campeao_sem},
+    )
+
+    assert (not motivos) is aprovado
+
+
+def _temporada_com_odds(split: str, n: int, semente: int) -> list[dict]:
+    sorteio = random.Random(semente)
+    linhas = []
+    for _ in range(n):
+        forca = sorteio.uniform(-2, 2)
+        if abs(forca) < 0.3:
+            resultado = "draw"
+        else:
+            resultado = "home" if forca > 0 else "away"
+        if sorteio.random() < 0.15:
+            resultado = sorteio.choice(api.CLASSES)
+        p_home = 0.7 if resultado == "home" else 0.15
+        p_draw = 0.7 if resultado == "draw" else 0.15
+        p_away = 0.7 if resultado == "away" else 0.15
+        item = linha(split, resultado, forca=forca)
+        item.update(
+            {
+                "elo_diff": forca * 100.0,
+                "elo_p_home": 0.5 + forca * 0.15,
+                "odds_p_home": p_home,
+                "odds_p_draw": p_draw,
+                "odds_p_away": p_away,
+            }
+        )
+        linhas.append(item)
+    return linhas
+
+
+def test_treinar_liga_monta_composto_e_bate_campeao_so_com_odds():
+    import io
+
+    import joblib
+
+    linhas = (
+        _temporada_com_odds("TRAIN", 300, 10)
+        + _temporada_com_odds("EVAL", 100, 20)
+        + _temporada_com_odds("TEST", 100, 30)
+    )
+    candidatas = {
+        "sem_odds": ("elo_diff", "elo_p_home"),
+        "com_odds": (
+            "elo_diff",
+            "elo_p_home",
+            "odds_p_home",
+            "odds_p_draw",
+            "odds_p_away",
+        ),
+    }
+
+    # Treina um campeão antigo só com o ramo de odds (v3)
+    campeao_v3, _ = treinar.treinar_liga(
+        BSA,
+        linhas,
+        lambda liga: None,
+        candidatas={"com_odds": candidatas["com_odds"]},
+        **BUSCA,
+    )
+
+    estimador, relatorio = treinar.treinar_liga(
+        BSA,
+        linhas,
+        lambda liga: ("3", campeao_v3, candidatas["com_odds"]),
+        candidatas=candidatas,
+        **BUSCA,
+    )
+
+    assert isinstance(estimador, api.Composto)
+    assert relatorio["conjunto"] == "com_odds + sem_odds"
+    assert relatorio["features"] == list(candidatas["com_odds"])
+    assert relatorio["teste"]["sem_odds"] is not None
+    assert relatorio["teste"]["campeao_sem_odds"] is not None
+    assert (
+        relatorio["teste"]["sem_odds"]["log_loss"]
+        < relatorio["teste"]["campeao_sem_odds"]["log_loss"]
+    )
+    assert relatorio["aprovado"], relatorio["motivos"]
+
+    arquivos = treinar.artefatos(estimador, relatorio)
+    carregado = joblib.load(io.BytesIO(arquivos["model.joblib"]))
+    assert isinstance(carregado, api.Composto)
+    assert api.validar(carregado, json.loads(arquivos["features.json"]))
+
+    relatorio["execucao"] = "20261116t110000z"
+    parametros, metricas = treinar.run_do_experimento(relatorio, "4", "gs://b/")
+    assert parametros["conjunto"] == "com_odds + sem_odds"
+    assert "test_sem_odds_log_loss" in metricas
+    assert "campeao_sem_odds_log_loss" in metricas
+    valores = [*parametros.values(), *metricas.values()]
+    assert all(isinstance(v, str | int | float) for v in valores)

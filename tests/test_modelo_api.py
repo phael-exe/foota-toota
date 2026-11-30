@@ -73,6 +73,23 @@ class Relogio:
         return self.t
 
 
+class StubEstimador:
+    def __init__(
+        self,
+        classes_: tuple[str, ...],
+        n_features_in_: int,
+        probs: tuple[float, ...],
+    ) -> None:
+        self.classes_ = classes_
+        self.n_features_in_ = n_features_in_
+        self.probs = list(probs)
+        self.entradas: list = []
+
+    def predict_proba(self, x):
+        self.entradas.append(x)
+        return [list(self.probs) for _ in x]
+
+
 class ModeloFalso:
     classes_ = ("away", "draw", "home")  # ordem alfabética, como no sklearn
     n_features_in_ = 15
@@ -611,3 +628,121 @@ def test_registry_lento_numa_liga_nao_trava_as_outras(fonte):
     fio.join(5)
 
     assert resultado, "EPL ficou esperando o Registry da BSA"
+
+
+# --- estimador composto -----------------------------------------------------
+
+
+def test_composto_roteia_por_presenca_das_obrigatorias_e_alinha_classes():
+    com = StubEstimador(("away", "draw", "home"), 3, (0.1, 0.2, 0.7))
+    sem = StubEstimador(("home", "draw", "away"), 1, (0.5, 0.3, 0.2))
+    composto = api.Composto(
+        com,
+        ("elo_diff", "odds_p_home", "odds_p_away"),
+        sem,
+        ("elo_diff",),
+    )
+
+    assert composto.features == ("elo_diff", "odds_p_home", "odds_p_away")
+    assert composto.obrigatorias == ("odds_p_home", "odds_p_away")
+    assert api.validar(composto, composto.features) is composto
+
+    probas = composto.predict_proba(
+        [
+            [1.0, 0.5, 0.2],
+            [2.0, float("nan"), 0.3],
+            [3.0, 0.4, float("nan")],
+            [4.0, 0.6, 0.1],
+        ]
+    )
+
+    assert probas == [
+        [0.1, 0.2, 0.7],
+        [0.2, 0.3, 0.5],
+        [0.2, 0.3, 0.5],
+        [0.1, 0.2, 0.7],
+    ]
+    assert com.entradas == [[[1.0, 0.5, 0.2], [4.0, 0.6, 0.1]]]
+    assert sem.entradas == [[[2.0], [3.0]]]
+    assert composto.predict_proba([]) == []
+
+
+def test_composto_valida_parametros_e_largura():
+    a = StubEstimador(("away", "draw", "home"), 1, (0.2, 0.3, 0.5))
+    b = StubEstimador(("away", "draw", "home"), 1, (0.3, 0.3, 0.4))
+
+    with pytest.raises(ValueError, match="obrigatória"):
+        api.Composto(a, ("elo_diff",), b, ("elo_diff",))
+
+    with pytest.raises(ValueError, match="features_com"):
+        api.Composto(
+            a, ("elo_diff",), b, ("elo_diff",), obrigatorias=("odds_p_home",)
+        )
+
+    com = StubEstimador(("away", "draw", "home"), 2, (0.2, 0.3, 0.5))
+    composto = api.Composto(com, ("elo_diff", "odds_p_home"), b, ("elo_diff",))
+
+    with pytest.raises(ValueError, match="esperava 2"):
+        composto.predict_proba([[1.0]])
+
+    with pytest.raises(api.SemModeloError):
+        api.validar(composto, ("odds_p_home", "elo_diff"))
+
+
+def test_composto_sobrevive_a_joblib_e_funciona_na_api(tmp_path):
+    import joblib
+
+    features_com = (
+        "elo_diff",
+        "odds_p_home",
+        "odds_p_draw",
+        "odds_p_away",
+    )
+    features_sem = ("elo_diff",)
+    com = StubEstimador(("away", "draw", "home"), 4, (0.1, 0.2, 0.7))
+    sem = StubEstimador(("away", "draw", "home"), 1, (0.2, 0.3, 0.5))
+    composto = api.Composto(com, features_com, sem, features_sem)
+
+    pasta = tmp_path / BSA.modelo
+    pasta.mkdir()
+    joblib.dump(composto, pasta / "model.joblib")
+    (pasta / "features.json").write_text(json.dumps(list(composto.features)))
+
+    linhas = [
+        linha(
+            "fdorg_com",
+            elo_diff=40.0,
+            odds_p_home=0.6,
+            odds_p_draw=0.25,
+            odds_p_away=0.15,
+        ),
+        linha(
+            "fdorg_sem",
+            elo_diff=40.0,
+            odds_p_home=None,
+            odds_p_draw=None,
+            odds_p_away=None,
+        ),
+    ]
+    app = api.criar_app(
+        api.Config(),
+        features={BSA.league_id: Loja(linhas).features},
+        modelos=api.Modelos(api.PastaLocal(str(tmp_path)), 600.0),
+        relogio=lambda: AGORA,
+    )
+    client = TestClient(app)
+
+    r_com = client.post("/predict", json={"match_id": "fdorg_com"}).json()
+    r_sem = client.post("/predict", json={"match_id": "fdorg_sem"}).json()
+    r_sim = client.post(
+        "/predict",
+        json={
+            "match_id": "simulada",
+            "league_id": BSA.league_id,
+            "features": {"elo_diff": 40.0},
+        },
+    ).json()
+
+    assert r_com["prob_home"] == 0.7
+    assert r_sem["prob_home"] == 0.5
+    assert r_sim["prob_home"] == 0.5

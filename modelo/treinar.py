@@ -169,8 +169,31 @@ def escolher(
     return melhor, melhor_perda
 
 
+def _sem_odds(linhas: list[dict]) -> list[dict]:
+    """Cópia das linhas sem odds, para medir o modelo antes de elas saírem."""
+    return [
+        {k: (None if k in ODDS else v) for k, v in linha.items()}
+        for linha in linhas
+    ]
+
+
+def _avaliar(
+    estimador: Any,
+    linhas: list[dict],
+    y: list[str],
+    nomes: Sequence[str],
+) -> dict:
+    x = [api.vetor(linha, nomes) for linha in linhas]
+    return metricas(y, api.probabilidades(estimador, x))
+
+
 def decidir(
-    modelo: dict, mandante: float, freq: dict, campeao: dict | None
+    modelo: dict,
+    mandante: float,
+    freq: dict,
+    campeao: dict | None,
+    modelo_sem_odds: dict | None = None,
+    campeao_sem_odds: dict | None = None,
 ) -> list[str]:
     """Motivos para reprovar; vazio = aprovado."""
     motivos = []
@@ -184,11 +207,44 @@ def decidir(
             f"log loss {modelo['log_loss']:.4f} não passa as frequências "
             f"({freq['log_loss']:.4f})"
         )
-    if campeao is not None and modelo["log_loss"] >= campeao["log_loss"]:
+    if (
+        modelo_sem_odds is not None
+        and modelo_sem_odds["log_loss"] >= freq["log_loss"]
+    ):
         motivos.append(
-            f"log loss {modelo['log_loss']:.4f} não passa o campeão "
-            f"({campeao['log_loss']:.4f})"
+            f"log loss sem odds {modelo_sem_odds['log_loss']:.4f} não passa "
+            f"as frequências ({freq['log_loss']:.4f})"
         )
+    if campeao is not None:
+        if modelo_sem_odds is not None and campeao_sem_odds is not None:
+            pior_com = modelo["log_loss"] > campeao["log_loss"]
+            pior_sem = (
+                modelo_sem_odds["log_loss"] > campeao_sem_odds["log_loss"]
+            )
+            if pior_com:
+                motivos.append(
+                    f"log loss {modelo['log_loss']:.4f} não passa o campeão "
+                    f"({campeao['log_loss']:.4f})"
+                )
+            if pior_sem:
+                motivos.append(
+                    f"log loss sem odds {modelo_sem_odds['log_loss']:.4f} "
+                    f"não passa o campeão ({campeao_sem_odds['log_loss']:.4f})"
+                )
+            melhor_em_um = (
+                modelo["log_loss"] < campeao["log_loss"]
+                or modelo_sem_odds["log_loss"] < campeao_sem_odds["log_loss"]
+            )
+            if not pior_com and not pior_sem and not melhor_em_um:
+                motivos.append(
+                    f"empata com o campeão ({campeao['log_loss']:.4f} / "
+                    f"sem odds {campeao_sem_odds['log_loss']:.4f})"
+                )
+        elif modelo["log_loss"] >= campeao["log_loss"]:
+            motivos.append(
+                f"log loss {modelo['log_loss']:.4f} não passa o campeão "
+                f"({campeao['log_loss']:.4f})"
+            )
     return motivos
 
 
@@ -203,27 +259,60 @@ def treinar_liga(
     """(estimador, relatório). `atual` devolve (versão, estimador, features)
     do modelo que a API serve hoje, ou None. Com `candidatas`, cada conjunto
     de features passa pela mesma busca em EVAL e fica o de menor log loss;
-    sem, `features`."""
+    sem, `features`. Quando o vencedor usa odds e um conjunto sem odds é
+    melhor em EVAL sem elas, combina os dois em `api.Composto`."""
     opcoes = candidatas or {"fixas": features}
     perdas: dict[str, float] = {}
-    melhor: tuple | None = None
+    avaliacoes: dict[
+        str, tuple[float, list[str], dict[str, Conjunto], dict]
+    ] = {}
     for nome, nomes in opcoes.items():
         conjuntos = separar(linhas, nomes)
         params, perda_eval = escolher(
             conjuntos["TRAIN"], conjuntos["EVAL"], **busca
         )
         perdas[nome] = perda_eval
-        if melhor is None or perda_eval < melhor[0]:
-            melhor = (perda_eval, nome, list(nomes), conjuntos, params)
-    assert melhor is not None
-    perda_eval, conjunto, features, conjuntos, params = melhor
+        avaliacoes[nome] = (perda_eval, list(nomes), conjuntos, params)
+    conjunto = min(avaliacoes, key=lambda n: avaliacoes[n][0])
+    perda_eval, features, conjuntos, params = avaliacoes[conjunto]
     treino, avaliacao, teste = (
         conjuntos["TRAIN"],
         conjuntos["EVAL"],
         conjuntos["TEST"],
     )
     final = Conjunto(treino.x + avaliacao.x, treino.y + avaliacao.y)
-    estimador = classificador(**params).fit(final.x, final.y)
+    estimador: Any = classificador(**params).fit(final.x, final.y)
+    params_sem_odds: dict | None = None
+
+    sem_odds_opcoes = [
+        n for n, cols in opcoes.items() if not (set(ODDS) & set(cols))
+    ]
+    if set(ODDS) & set(features) and sem_odds_opcoes:
+        nome_sem = min(sem_odds_opcoes, key=lambda n: avaliacoes[n][0])
+        perda_sem, nomes_sem, conj_sem, params_sem = avaliacoes[nome_sem]
+        em_treino = classificador(**params).fit(treino.x, treino.y)
+        perda_com_sem = _avaliar(
+            em_treino, _sem_odds(avaliacao.linhas), avaliacao.y, features
+        )["log_loss"]
+        if perda_sem < perda_com_sem:
+            final_sem = Conjunto(
+                conj_sem["TRAIN"].x + conj_sem["EVAL"].x,
+                conj_sem["TRAIN"].y + conj_sem["EVAL"].y,
+            )
+            estimador_sem = classificador(**params_sem).fit(
+                final_sem.x, final_sem.y
+            )
+            estimador = api.Composto(
+                estimador,
+                features,
+                estimador_sem,
+                nomes_sem,
+                obrigatorias=ODDS,
+            )
+            features = list(estimador.features)
+            conjunto = f"{conjunto} + {nome_sem}"
+            params_sem_odds = params_sem
+
     api.validar(estimador, features)
 
     modelo = metricas(teste.y, api.probabilidades(estimador, teste.x))
@@ -231,13 +320,29 @@ def treinar_liga(
     priori = frequencias(final.y)
     freq = metricas(teste.y, [priori] * len(teste.y))
     campeao = None
+    campeao_sem_odds = None
+    modelo_sem_odds = None
     versao_atual = atual(liga)
+    usa_odds = bool(set(ODDS) & set(features)) or (
+        versao_atual is not None and bool(set(ODDS) & set(versao_atual[2]))
+    )
+    linhas_sem = _sem_odds(teste.linhas) if usa_odds else None
+    if linhas_sem is not None:
+        modelo_sem_odds = _avaliar(estimador, linhas_sem, teste.y, features)
     if versao_atual is not None:
         versao, estimador_atual, nomes_atual = versao_atual
-        x = [api.vetor(linha, nomes_atual) for linha in teste.linhas]
-        probs = api.probabilidades(estimador_atual, x)
-        campeao = {"versao": versao, **metricas(teste.y, probs)}
-    motivos = decidir(modelo, mandante, freq, campeao)
+        campeao = {
+            "versao": versao,
+            **_avaliar(estimador_atual, teste.linhas, teste.y, nomes_atual),
+        }
+        if linhas_sem is not None:
+            campeao_sem_odds = {
+                "versao": versao,
+                **_avaliar(estimador_atual, linhas_sem, teste.y, nomes_atual),
+            }
+    motivos = decidir(
+        modelo, mandante, freq, campeao, modelo_sem_odds, campeao_sem_odds
+    )
 
     from sklearn import __version__ as sklearn
 
@@ -250,12 +355,15 @@ def treinar_liga(
         "candidatas": perdas,
         "partidas": {nome: len(c.y) for nome, c in conjuntos.items()},
         "hiperparametros": params,
+        "hiperparametros_sem_odds": params_sem_odds,
         "log_loss_eval": perda_eval,
         "teste": {
             "modelo": modelo,
+            "sem_odds": modelo_sem_odds,
             "sempre_mandante": {"acuracia": mandante},
             "frequencias": freq,
             "campeao": campeao,
+            "campeao_sem_odds": campeao_sem_odds,
         },
         "aprovado": not motivos,
         "motivos": motivos,
@@ -278,20 +386,37 @@ def imprimir(relatorio: dict) -> None:
         f"max_depth={h['max_depth']}, learning_rate={h['learning_rate']}, "
         f"max_iter={h['max_iter']}; retreinado em TRAIN+EVAL"
     )
-    print(f"{'TEST':<22}{'acurácia':>10}{'log loss':>10}{'brier':>8}")
-    linhas = [
-        ("modelo", t["modelo"]),
-        ("sempre mandante", t["sempre_mandante"]),
-        ("frequências", t["frequencias"]),
-    ]
+    if relatorio.get("hiperparametros_sem_odds"):
+        hs = relatorio["hiperparametros_sem_odds"]
+        print(
+            f"reserva sem odds: max_depth={hs['max_depth']}, "
+            f"learning_rate={hs['learning_rate']}, max_iter={hs['max_iter']}"
+        )
+    print(f"{'TEST':<24}{'acurácia':>10}{'log loss':>10}{'brier':>8}")
+    linhas = [("modelo", t["modelo"])]
+    if t.get("sem_odds"):
+        linhas.append(("modelo (sem odds)", t["sem_odds"]))
+    linhas.extend(
+        [
+            ("sempre mandante", t["sempre_mandante"]),
+            ("frequências", t["frequencias"]),
+        ]
+    )
     if t["campeao"]:
         linhas.append(
             (f"campeão atual (v{t['campeao']['versao']})", t["campeao"])
         )
+    if t.get("campeao_sem_odds"):
+        linhas.append(
+            (
+                f"campeão (v{t['campeao_sem_odds']['versao']} sem odds)",
+                t["campeao_sem_odds"],
+            )
+        )
     for nome, m in linhas:
         valores = [m.get(k) for k in ("acuracia", "log_loss", "brier")]
         celulas = ["-" if v is None else f"{v:.4f}" for v in valores]
-        print(f"  {nome:<20}{celulas[0]:>10}{celulas[1]:>10}{celulas[2]:>8}")
+        print(f"  {nome:<22}{celulas[0]:>10}{celulas[1]:>10}{celulas[2]:>8}")
     if relatorio["aprovado"]:
         print("decisão: aprovado")
     else:
@@ -447,6 +572,7 @@ def run_do_experimento(
     parametros = {
         "liga": relatorio["liga"],
         "modelo": relatorio["modelo"],
+        "conjunto": relatorio["conjunto"],
         "algoritmo": "HistGradientBoostingClassifier",
         "scikit_learn": relatorio["scikit_learn"],
         "max_depth": h["max_depth"],
@@ -470,9 +596,16 @@ def run_do_experimento(
         "frequencias_log_loss": t["frequencias"]["log_loss"],
         "frequencias_brier": t["frequencias"]["brier"],
     }
+    if t.get("sem_odds"):
+        metricas_run["test_sem_odds_acuracia"] = t["sem_odds"]["acuracia"]
+        metricas_run["test_sem_odds_log_loss"] = t["sem_odds"]["log_loss"]
     if t["campeao"]:
         metricas_run["campeao_acuracia"] = t["campeao"]["acuracia"]
         metricas_run["campeao_log_loss"] = t["campeao"]["log_loss"]
+    if t.get("campeao_sem_odds"):
+        metricas_run["campeao_sem_odds_log_loss"] = t["campeao_sem_odds"][
+            "log_loss"
+        ]
     return parametros, metricas_run
 
 

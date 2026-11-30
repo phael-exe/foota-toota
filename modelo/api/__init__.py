@@ -51,6 +51,7 @@ from .features import (
 )
 from .modelos import (
     REGISTRY_TIMEOUT_S,
+    Composto,
     Fonte,
     Modelo,
     Modelos,
@@ -81,6 +82,7 @@ __all__ = [
     "PIPELINE",
     "RAIZ",
     "REGISTRY_TIMEOUT_S",
+    "Composto",
     "Config",
     "Features",
     "Fonte",
