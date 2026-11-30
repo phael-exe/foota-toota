@@ -125,19 +125,23 @@ def drenar_dataflow() -> str | None:
 
 def api_min_instancias(minimo: int) -> int:
     """Com o streaming ligado, uma instância quente da API: a primeira
-    predição não espera o cold start. Desligado, volta a zero."""
+    predição não espera o cold start. Desligado, volta a zero.
+
+    É o mínimo do serviço, não o da revisão: não cria revisão a cada vez que
+    a janela abre ou fecha, não exige ler a imagem no Artifact Registry e um
+    deploy novo da API não o zera."""
     from google.protobuf.field_mask_pb2 import FieldMask
 
     cliente = run_v2.ServicesClient(credentials=credenciais())
     servico = cliente.get_service(name=nome_servico_api())
-    if servico.template.scaling.min_instance_count == minimo:
-        print(f"modelo-api já está com min-instances={minimo}")
+    if servico.scaling.min_instance_count == minimo:
+        print(f"modelo-api já está com mínimo de {minimo} instância(s)")
         return minimo
-    servico.template.scaling.min_instance_count = minimo
+    servico.scaling.min_instance_count = minimo
     operacao = cliente.update_service(
         service=servico,
-        update_mask=FieldMask(paths=["template.scaling.min_instance_count"]),
+        update_mask=FieldMask(paths=["scaling.min_instance_count"]),
     )
     operacao.result(timeout=600)
-    print(f"modelo-api com min-instances={minimo}")
+    print(f"modelo-api com mínimo de {minimo} instância(s)")
     return minimo
