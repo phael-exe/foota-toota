@@ -68,6 +68,7 @@ jobs:
       matrix:
         include:
           - nome: batch
+          - nome: stats
           - nome: modelo-api
             contexto: modelo
           - nome: coletor
@@ -80,9 +81,9 @@ jobs:
       # As imagens que o CD publica precisam construir; nada vai para o registro aqui
       - name: Build
         run: |
-          if [ "${{ matrix.nome }}" = "batch" ]; then
+          if [ "${{ matrix.nome }}" = "batch" ] || [ "${{ matrix.nome }}" = "stats" ]; then
             contexto="$(mktemp -d)"
-            batch/contexto.sh "$contexto"
+            "${{ matrix.nome }}/contexto.sh" "$contexto"
           else
             contexto="${{ matrix.contexto }}"
           fi

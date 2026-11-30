@@ -24,7 +24,7 @@ GCLOUD="${GCLOUD_BIN:-gcloud}"
 VM=foota-toota-airflow
 ZONA=us-central1-a
 SA="airflow-orquestrador@$GCP_PROJECT_ID.iam.gserviceaccount.com"
-DAGS=(coleta_ao_vivo coleta_noticias disparar_eventos saude dataflow_liga_desliga batch_diario)
+DAGS=(coleta_ao_vivo coleta_noticias stats_diario disparar_eventos saude dataflow_liga_desliga batch_diario)
 project="--project=$GCP_PROJECT_ID"
 
 na_vm() {
@@ -47,8 +47,8 @@ case "${1:-}" in
         # Os segredos nascem na VM e não saem dela; aqui só vão os DAGs e o compose
         tar -czf - -C "$root/orquestracao" --exclude=__pycache__ \
             docker-compose.yaml gerar_segredos.sh dags |
-            na_vm 'mkdir -p ~/orquestracao && rm -rf ~/orquestracao/dags && tar -xzf - -C ~/orquestracao'
-        na_vm "cd ~/orquestracao && ./gerar_segredos.sh 50000 && sudo docker compose up -d --wait --remove-orphans"
+            na_vm 'mkdir -p ~/orquestracao/dags && find ~/orquestracao/dags -mindepth 1 -delete && tar -xzf - -C ~/orquestracao'
+        na_vm "cd ~/orquestracao && ([ ! -d senhas ] || sudo chmod 755 senhas) && ./gerar_segredos.sh 50000 && sudo chown -R 50000:0 senhas && sudo docker compose up -d --wait --remove-orphans --force-recreate"
         for dag in "${DAGS[@]}"; do
             # o dag-processor leva alguns segundos para registrar um DAG novo
             for _ in $(seq 12); do

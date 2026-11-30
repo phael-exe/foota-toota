@@ -25,9 +25,13 @@ fi
 BQ="${BQ_BIN:-bq}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 
-silver=(teams matches matches_brasileirao matches_epl standings match_stats match_goals match_odds
-        match_tactics match_weather news_articles transfers player_valuations)
-gold=(match_features_brasileirao match_features_epl match_training_brasileirao match_training_epl)
+silver=(teams matches matches_brasileirao matches_epl
+        standings match_stats match_goals match_odds
+        match_tactics match_weather news_articles transfers player_valuations
+        players player_match_stats player_season_stats)
+gold=(match_features_brasileirao match_features_epl
+      match_training_brasileirao match_training_epl
+      team_summary team_season_stats player_season_stats)
 
 exported=()
 

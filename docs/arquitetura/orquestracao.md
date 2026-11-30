@@ -26,6 +26,7 @@ roda e confere se deu certo.
 | --- | --- | --- | --- |
 | `coleta_ao_vivo` | a cada 5 min | Executa o Job `foota-toota-coletor` em modo `live` para Brasileirão e Premier League | Execução do Job com erro. Não há nova tentativa: a próxima execução, 5 min depois, faz esse papel |
 | `coleta_noticias` | 06:00 UTC | Executa o Job `foota-toota-news-job` (notícias para o bronze) | Execução do Job com erro, depois de 1 nova tentativa |
+| `stats_diario` | 07:00 UTC | Executa o Job `foota-toota-stats-job`: coleta estatísticas de times e jogadores (Big Balls Data Top-5 incremental, Football-Data.org elencos/artilheiros das 10 ligas e FPL), reconstrói silver/gold de estatísticas e reexporta o bucket | Job com erro (sem nova tentativa, para preservar as cotas das APIs) |
 | `batch_diario` | 09:00 UTC | Executa o Job `foota-toota-batch`, que atualiza o batch e reexporta o bucket público. Depois espera a plataforma carregar a versão nova e avisa o time por e-mail | Job com erro (sem nova tentativa: a coleta gasta a cota do Football-Data.org), manifesto na mesma versão depois do job, ou a plataforma sem a versão nova em 60 min |
 | `disparar_eventos` | manual | Gera os eventos da demo: executa o coletor em modo `replay` com competição, temporada, rodadas e intervalo como parâmetros | Temporada dentro de TRAIN/EVAL do modelo, rodadas malformadas ou rodada sem partidas no bronze |
 | `saude` | a cada 15 min | Confere a API (`/health`), as execuções dos Jobs, o job do Dataflow e o atraso entre evento e predição | Qualquer uma das checagens abaixo |
@@ -42,7 +43,7 @@ ela. Assim o acerto mostrado no replay nunca vem de partidas que o modelo viu no
 | Task | Checa | Falha quando |
 | --- | --- | --- |
 | `api_modelo` | `GET /health` da API privada, com ID token, timeout de 60 s (cobre o cold start) | Status diferente de 200 ou nenhuma liga carregada. Liga sem campeão não é falha: é um estado previsto |
-| `jobs_cloud_run` | Execuções recentes do coletor e das notícias | Alguma execução falhou nos últimos 30 min, mesmo que outra tenha passado depois |
+| `jobs_cloud_run` | Execuções recentes do coletor, notícias, estatísticas e batch | Alguma execução falhou nos últimos 30 min, mesmo que outra tenha passado depois |
 | `dataflow` | O job mais recente do streaming | O job falhou nos últimos 30 min. Drenado ou cancelado não é falha: é o estado normal fora das janelas de jogo |
 | `atraso_predicao` | Com o job rodando, eventos de jogo agendado ainda sem saída do Dataflow ([consulta](../../orquestracao/dags/foota/sql/eventos_sem_predicao.sql)) | Algum evento espera há mais de 10 min. Com o job desligado, a task é pulada: os eventos esperam na assinatura de propósito |
 | `exportacao_publica` | O `exported_at` do `_manifest.json` público | O bucket que a plataforma lê está há mais de 36 h sem exportação |
@@ -91,6 +92,8 @@ diz a versão, a data da exportação e quantas linhas cada tabela da plataforma
 | --- | --- |
 | Service account, firewall, alerta e aviso (uma vez, ou para conferir) | `orquestracao/infra.sh` |
 | Publicar o Job `foota-toota-batch` e o agendamento de reserva | `batch/deploy_job.sh` |
+| Publicar o Job `foota-toota-stats-job` e o agendamento de reserva | `stats/deploy_job.sh` |
+| Atualizar as estatísticas agora, fora do horário | `stats/deploy_job.sh rodar`, ou disparar o `stats_diario` |
 | Atualizar o batch e a plataforma agora, fora do horário | `batch/deploy_job.sh rodar`, ou disparar o `batch_diario` |
 | Criar a VM (uma vez) | `orquestracao/vm.sh criar` |
 | Publicar os DAGs e subir o Airflow | `orquestracao/vm.sh enviar` |

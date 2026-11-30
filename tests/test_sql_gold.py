@@ -35,3 +35,21 @@ def test_features_tem_as_probabilidades_do_mercado():
     colunas = set(re.findall(r"\bo\.(odds_p_\w+)", texto))
     assert colunas == {"odds_p_home", "odds_p_draw", "odds_p_away"}
     assert "silver.match_odds`" in texto
+
+
+def test_gold_de_estatisticas_cobre_times_e_jogadores_com_checagem():
+    times = (
+        SQL / "04_gold" / "08_create_table_team_season_stats.sql"
+    ).read_text()
+    jogadores = (
+        SQL / "04_gold" / "09_create_table_player_season_stats.sql"
+    ).read_text()
+    regra = (
+        SQL / "05_gold_checks" / "11_assert_g10_stats_tables_populated.sql"
+    ).read_text()
+
+    assert "gold.team_season_stats`" in times
+    assert "gold.player_season_stats`" in jogadores
+    assert "gold.team_season_stats`" in regra
+    assert "gold.player_season_stats`" in regra
+
