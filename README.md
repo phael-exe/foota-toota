@@ -2,9 +2,10 @@
 
 Plataforma de informações para fãs de futebol. Reúne partidas, estatísticas,
 odds, notícias, transferências e valores de mercado de 12 ligas desde 2003,
-organiza tudo em camadas medalhão no BigQuery, acompanha o Brasileirão em
-tempo real e prevê o resultado de cada partida com um modelo servido por uma
-API REST no Cloud Run.
+organiza tudo em camadas medalhão no BigQuery, acompanha em tempo real as 9
+ligas com jogos futuros e prevê o resultado de cada partida com um modelo por
+liga, servido por uma API REST no Cloud Run. Cada predição fica registrada no
+Cloud Logging, com a liga, o modelo e quem a pediu.
 
 [![CI][ci-badge]][ci]
 [![Python][python-badge]][python]
@@ -20,11 +21,14 @@ API REST no Cloud Run.
 
 Dois caminhos de dados se encontram no BigQuery. O **batch** reconstrói o
 histórico de todas as fontes nas camadas bronze, silver e gold. O
-**streaming** traz cada mudança de partida do Brasileirão poucos minutos
-depois de ela acontecer. O modelo é treinado sobre a gold do batch e responde
-tanto a chamadas HTTP quanto aos eventos do stream. Um **Airflow** dispara os
-coletores e o gerador de eventos, liga e desliga o streaming e confere a saúde
-de tudo.
+**streaming** traz cada mudança de partida das 9 ligas com modelo poucos
+minutos depois de ela acontecer, e o Dataflow chama a API do modelo para cada
+jogo por jogar. O modelo é treinado sobre a gold do batch e responde tanto a
+chamadas HTTP quanto aos eventos do stream. Um **Airflow** dispara os
+coletores, o batch e o gerador de eventos, liga o streaming na janela dos
+jogos e confere a saúde de tudo. A plataforma
+([Smart Soccer Hub](https://soccer-hub-web-259292887756.us-central1.run.app))
+lê só o bucket público.
 
 ```mermaid
 flowchart LR
@@ -44,17 +48,24 @@ flowchart LR
         DFL --> SFA[("stream.predicoes_falhas")]
     end
     subgraph orq ["Orquestração"]
-        AIR["Airflow na VM<br>coleta, batch diário, replay, saúde"]
+        AIR["Airflow na VM<br>coleta, batch e estatísticas diárias,<br>janela do streaming, replay, saúde"]
     end
     subgraph ml ["Modelo"]
-        TRN["modelo/treinar.py"] --> REG["Vertex AI<br>Model Registry"]
+        TRN["modelo/treinar.py"] --> REG["Vertex AI<br>Model Registry<br>um campeão por liga"]
         REG --> API["API no Cloud Run<br>/predict e /predict/lote"]
+    end
+    subgraph obs ["Observabilidade"]
+        LOG["Cloud Logging<br>uma linha por predição"] --> MON["Cloud Monitoring<br>métricas por liga e painel"]
     end
     PUB --> TRN
     PUB --> API
+    PUB --> WEB["Smart Soccer Hub<br>plataforma"]
     DFL -->|"POST /predict/lote<br>partidas agendadas"| API
+    BJ["Job do batch<br>repredição diária"] -->|"POST /predict/lote"| API
+    API --> LOG
     AIR -->|"executa"| COL
-    AIR -->|"liga / drena"| DFL
+    AIR -->|"executa"| BJ
+    AIR -->|"liga / drena na janela dos jogos"| DFL
     AIR -.->|"/health"| API
     SIL --> UNI["gold.partidas_unificadas"]
     SPA --> UNI
@@ -90,8 +101,8 @@ Run Job diário coleta as notícias.
 ### Streaming
 
 O coletor (`streaming/producer.py live`) roda como Cloud Run Job a cada 5
-minutos: consulta o Brasileirão no Football-Data.org e publica no tópico
-`eventos` só as partidas que mudaram (status, placar ou horário). Cada evento
+minutos: consulta no Football-Data.org as 9 competições com modelo e publica
+no tópico `eventos` só as partidas que mudaram (status, placar ou horário). Cada evento
 é um JSON com um `event_id` que identifica aquela versão da partida. O modo
 `replay` reproduz rodadas já jogadas, para demonstrar o fluxo a qualquer
 hora.
@@ -130,22 +141,49 @@ No BigQuery, três views juntam o histórico do batch com o stream:
 
 ### Modelo
 
-`modelo/treinar.py` treina um modelo por liga (Brasileirão e Premier League),
-um `HistGradientBoostingClassifier` do scikit-learn sobre a gold pública:
-escolhe o conjunto de features (a forma recente, o Elo dos clubes com o
-descanso, e ele com as probabilidades do mercado) e os hiperparâmetros pela
+`modelo/treinar.py` treina um modelo por liga, para as 9 ligas com jogos
+futuros, um `HistGradientBoostingClassifier` do scikit-learn sobre a gold
+pública: escolhe o conjunto de features (a forma recente, o Elo dos clubes com
+o descanso, e ele com as probabilidades do mercado) e os hiperparâmetros pela
 log loss em `EVAL`, retreina em `TRAIN + EVAL` e mede em `TEST`. O Elo de cada
 clube antes de cada jogo sai da gold (`gold.match_elo`), calculado só com jogos
-anteriores, e as odds dos próximos jogos entram no bronze todo dia. Com elas, o
-modelo chega às odds do mercado em `TEST`: 53,6% de acurácia no Brasileirão
-(mercado 53,3%) e 47,9% na Premier League (mercado 48,1%). Uma versão nova só é promovida se, em
+anteriores, e as odds dos próximos jogos entram no bronze todo dia.
+
+As odds só saem de 2 a 4 dias antes do jogo. Quando o melhor conjunto usa odds
+e um conjunto sem elas é melhor em `EVAL` na falta delas, o treino monta um
+**modelo composto** (`api.Composto`): por partida, usa o ramo com odds se elas
+existem e o ramo sem odds se faltam. Uma versão nova só é promovida se, em
 `TEST`, bater o "sempre mandante" em acurácia, as frequências do treino em log
-loss e o modelo em produção. A versão aprovada é registrada no Vertex AI
-Model Registry com o alias `campeao`, e cada execução, aprovada ou não, vira
-um run no Vertex AI Experiments.
+loss e o modelo em produção, com e sem as odds. A versão aprovada é registrada
+no Vertex AI Model Registry com o alias `campeao`, e cada execução, aprovada ou
+não, vira um run no Vertex AI Experiments. O retreino roda toda segunda pelo
+Airflow (`treino_semanal`, Cloud Run Job `foota-toota-treino`).
+
+Os campeões em `TEST`, as partidas que nenhuma escolha viu, ao lado dos
+baselines e do mercado (as odds de fechamento, sem a margem da casa), o teto
+de referência:
+
+| Liga | Versão | Jogos | Acurácia | Log loss | Sempre mandante | Frequências (log loss) | Mercado |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Brasileirão | 4 | 734 | 53,4% | 0,977 | 49,6% | 1,043 | 53,1% · 0,977 |
+| Premier League | 3 | 494 | 48,0% | 1,027 | 42,3% | 1,088 | 48,2% · 1,026 |
+| Serie A | 1 | 495 | 57,8% | 0,982 | 41,2% | 1,079 | 56,4% · 0,959 |
+| La Liga | 1 | 490 | 53,7% | 0,964 | 46,9% | 1,058 | 55,1% · 0,954 |
+| Bundesliga | 1 | 382 | 56,5% | 0,980 | 45,3% | 1,064 | 55,9% · 0,953 |
+| Ligue 1 | 1 | 401 | 53,4% | 0,994 | 45,9% | 1,063 | 54,7% · 0,973 |
+| Eredivisie | 1 | 417 | 50,6% | 0,987 | 41,7% | 1,082 | 52,5% · 0,982 |
+| Primeira Liga | 1 | 395 | 54,7% | 0,944 | 40,8% | 1,085 | 55,9% · 0,918 |
+| Championship | 1 | 748 | 46,8% | 1,045 | 42,4% | 1,079 | 46,8% · 1,039 |
+
+Todo campeão bate com folga os dois baselines. No Brasileirão e na Premier
+League, com 13 a 20 temporadas de histórico, o modelo empata com o mercado; nas
+ligas europeias, com o histórico do Football-Data.co.uk desde 2022/23, fica
+perto dele na acurácia e um pouco atrás na log loss. Em 30/11/2026 o retreino
+promoveu o composto do Brasileirão (v4: log loss sem odds de 1,011 para 1,004,
+igual com odds) e reprovou o da Premier League, 0,0002 pior que o v3 com odds.
 
 Tudo mora no projeto `pdm-bia-505511`: Registry, Experiments, bucket dos
-artefatos (`gs://pdm-bia-505511-modelos`) e a API. Cada versão guarda, ao lado
+artefatos (`gs://pdm-bia-505511-modelos`), o Job de retreino e a API. Cada versão guarda, ao lado
 do `model.joblib`, um `features.json` com as features que ela recebe, em
 ordem: um candidato com outras features entra sem mudar a API.
 
@@ -157,15 +195,47 @@ reprovado é servido.
 ### Orquestração
 
 Um Airflow 3 numa VM (`orquestracao/`) aciona os serviços e não processa
-dados. Ele executa o coletor a cada 5 minutos e as notícias uma vez por dia.
-O `batch_diario` atualiza o batch e o bucket público às 09:00 UTC, espera a
-plataforma carregar a versão nova e avisa o time por e-mail.
-O DAG `disparar_eventos` gera os eventos da demo reproduzindo rodadas, e só
-aceita temporadas fora do treino do modelo. O `dataflow_liga_desliga` sobe o
-streaming por um Flex Template e o drena depois. O `saude` confere, a cada 15
-minutos, a API, as execuções dos Jobs, o Dataflow e o atraso entre evento e
-predição, e se o bucket público passou de 36 horas sem exportação. Toda task
-que falha grava um alerta no Cloud Logging, que vira e-mail. Detalhes em [docs/arquitetura/orquestracao.md](docs/arquitetura/orquestracao.md).
+dados:
+
+| DAG | Quando | O que faz |
+| --- | --- | --- |
+| `coleta_ao_vivo` | a cada 5 min | coletor das 9 ligas com modelo → Pub/Sub |
+| `streaming_janela` | a cada 15 min | liga o Dataflow de 1 h antes de um jogo até 3 h depois e o drena fora da janela |
+| `coleta_noticias` | 06:00 UTC | notícias para o bronze |
+| `stats_diario` | 07:00 UTC | estatísticas de times e jogadores, silver/gold e bucket |
+| `batch_diario` | 09:00 UTC | repredição, batch completo e bucket; espera a plataforma carregar e avisa o time |
+| `treino_semanal` | segunda 10:00 UTC | retreino das 9 ligas, com promoção só de quem bate o campeão |
+| `saude` | a cada 15 min | API, execuções dos Jobs, Dataflow, atraso evento→predição, idade do bucket |
+| `disparar_eventos` | manual | replay de rodadas jogadas, para a demo (só temporadas fora do treino) |
+| `dataflow_liga_desliga` | manual | liga ou drena o streaming à mão; a janela não desliga o que foi ligado à mão |
+
+Toda task que falha grava um alerta no Cloud Logging, que vira e-mail.
+Detalhes em [docs/arquitetura/orquestracao.md](docs/arquitetura/orquestracao.md).
+
+### Observabilidade
+
+Cada predição da API vira uma linha JSON no Cloud Logging (`jsonPayload`) com a
+liga, a partida, o `prediction_id`, o modelo e a versão, as probabilidades,
+quem pediu (o e-mail do token: a conta dos workers do Dataflow, a do Job do
+batch, uma pessoa) e a origem que o chamador declara (`dataflow`,
+`repredicao_diaria`). O log vai preso ao trace da requisição, e pedido sem
+predição vira `WARNING` com o motivo. `orquestracao/observabilidade.sh` cria as
+métricas de log `foota_predicoes` (por liga, versão, origem e conta) e
+`foota_predicoes_falhas` (por motivo) e o painel **foota-toota: pipeline e
+modelo** no Cloud Monitoring: predições por liga e por origem, falhas,
+requisições e latência da API, eventos esperando o Dataflow, execuções dos
+Jobs, atraso do streaming e as últimas linhas de log de predição.
+
+Para achar uma predição no Logs Explorer:
+
+```text
+resource.type="cloud_run_revision" resource.labels.service_name="modelo-api"
+jsonPayload.evento="predicao" jsonPayload.liga="serie_a"
+```
+
+Troque o último filtro por `jsonPayload.match_id="fdorg_558517"` para ver todas
+as predições de um jogo, ou por `jsonPayload.prediction_id="..."` para achar a
+que a plataforma mostra.
 
 ### Escolhas técnicas
 
@@ -258,9 +328,9 @@ a predição que a plataforma mostra levar as odds que saíram desde a véspera.
 | `00_setup` | Datasets `bronze`, `silver`, `gold`, `quality`; UDF `blank_to_null`; apelidos de clubes. |
 | `01_bronze` | Tabelas externas e nativas de cada fonte. |
 | `02_silver` | Modelo canônico: `matches`, `teams`, `team_map`, `players`, `stats`, `odds`, `standings`, `news`, `transfers`... |
-| `03_silver_checks` | Regras S1 a S23 como `ASSERT` bloqueantes; quarentenas em `quality.occurrences`. |
-| `04_gold` | `match_features` e as tabelas de features e treino por liga. |
-| `05_gold_checks` | Regras G1 a G8, incluindo a prova de zero vazamento temporal. |
+| `03_silver_checks` | Regras S1 a S26 como `ASSERT` bloqueantes; quarentenas em `quality.occurrences`. |
+| `04_gold` | `match_features`, as tabelas de features e treino de cada uma das 9 ligas com modelo e as estatísticas de times e jogadores. |
+| `05_gold_checks` | Regras G1 a G10, incluindo a prova de zero vazamento temporal. |
 | `06_model` a `08_prediction` | Modelos de referência em BigQuery ML, avaliação e previsões. |
 | `09_report` | View `quality.report`. |
 | `10_stream` | Dataset `stream`, tabelas do streaming e views que juntam batch e stream. |
@@ -415,8 +485,10 @@ do cliente aceitam o prefixo `PITCHSIDE_` e as da aplicação o prefixo
 | `sql/` | Camadas bronze, silver e gold, regras de qualidade e tabelas do stream |
 | `streaming/` | Coletor, pipeline Apache Beam, infraestrutura e deploy |
 | `batch/` | Imagem e deploy do Job diário que atualiza o batch e o bucket público |
-| `orquestracao/` | Airflow: DAGs, docker compose, VM, alerta e aviso |
-| `modelo/` | API, treino, Dockerfile, SQL de avaliação e deploy no Cloud Run |
+| `stats/` | Imagem e deploy do Job diário de estatísticas de times e jogadores |
+| `treino/` | Imagem e deploy do Job de retreino semanal dos modelos |
+| `orquestracao/` | Airflow: DAGs, docker compose, VM, alerta, aviso, métricas e painel |
+| `modelo/` | API, treino, Dockerfile e deploy no Cloud Run |
 | `src/footatoota/` | Configuração do cliente da Big Balls Data |
 | `tests/` | Testes do cliente, do streaming, do modelo e da orquestração |
 | `docs/` | Contratos do pipeline, camada silver e [catálogo de 129 fontes de futebol](docs/fontes-futebol/README.md) |
@@ -448,8 +520,9 @@ branch, e em todo PR. Ela tem quatro jobs:
 - **`shellcheck`:** checa todos os scripts de shell.
 - **DAGs:** carrega os DAGs dentro da imagem do Airflow do docker compose
   (`orquestracao/testar_dags.sh`).
-- **Imagens:** faz o build das quatro imagens que vão para o Cloud Run
-  (Job do batch, API do modelo, coletor e notícias).
+- **Imagens:** faz o build das seis imagens que vão para o Cloud Run
+  (Jobs do batch, das estatísticas e do retreino, API do modelo, coletor e
+  notícias).
 
 O deploy ([`deploy.yml`](.github/workflows/deploy.yml)) roda depois que a CI
 passa num push para a `main`, ou à mão pela aba Actions, e publica só o que
@@ -458,6 +531,8 @@ mudou:
 | Mudou | Publica |
 | --- | --- |
 | `batch/`, `scripts/`, `sql/` | Cloud Run Job `foota-toota-batch` |
+| `stats/`, `scripts/`, `sql/` | Cloud Run Job `foota-toota-stats-job` |
+| `modelo/`, `treino/` | Cloud Run Job `foota-toota-treino` |
 | `modelo/` | Cloud Run `modelo-api` (imagem e revisão) |
 | `streaming/` | Cloud Run Job `foota-toota-coletor` |
 
