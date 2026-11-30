@@ -315,7 +315,9 @@ def treinar_liga(
 
     api.validar(estimador, features)
 
-    modelo = metricas(teste.y, api.probabilidades(estimador, teste.x))
+    # Pelas linhas, na lista do estimador final: um composto recebe a união
+    # das features dos dois ramos, e o teste.x tem só as do vencedor
+    modelo = _avaliar(estimador, teste.linhas, teste.y, features)
     mandante = sum(r == "home" for r in teste.y) / len(teste.y)
     priori = frequencias(final.y)
     freq = metricas(teste.y, [priori] * len(teste.y))

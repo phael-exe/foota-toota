@@ -594,3 +594,27 @@ def test_treinar_liga_monta_composto_e_bate_campeao_so_com_odds():
     assert "campeao_sem_odds_log_loss" in metricas
     valores = [*parametros.values(), *metricas.values()]
     assert all(isinstance(v, str | int | float) for v in valores)
+
+
+def test_composto_com_reserva_de_outras_features_mede_test_na_uniao():
+    # Na Bundesliga o reserva sem odds foi forma+elo, que tem features fora do
+    # vencedor com odds: o TEST precisa sair na lista do composto (a união)
+    linhas = (
+        _temporada_com_odds("TRAIN", 300, 11)
+        + _temporada_com_odds("EVAL", 100, 21)
+        + _temporada_com_odds("TEST", 100, 31)
+    )
+    candidatas = {
+        "sem_odds": ("elo_diff", "elo_p_home", "home_avg_points_last_5"),
+        "com_odds": ("odds_p_home", "odds_p_draw", "odds_p_away"),
+    }
+
+    estimador, relatorio = treinar.treinar_liga(
+        BSA, linhas, lambda liga: None, candidatas=candidatas, **BUSCA
+    )
+
+    assert isinstance(estimador, api.Composto)
+    uniao = [*candidatas["com_odds"], *candidatas["sem_odds"]]
+    assert relatorio["features"] == uniao
+    assert relatorio["teste"]["modelo"]["n"] == 100
+    assert relatorio["teste"]["sem_odds"]["n"] == 100
