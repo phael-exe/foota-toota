@@ -16,6 +16,7 @@ ESPERADOS = {
     "disparar_eventos",
     "saude",
     "dataflow_liga_desliga",
+    "streaming_janela",
     "batch_diario",
 }
 
@@ -60,3 +61,11 @@ def test_stats_diario_roda_antes_do_batch_e_sem_retry(bag):
     dag = bag.dags["stats_diario"]
     assert dag.schedule == "0 7 * * *"
     assert dag.get_task("estatisticas").retries == 0
+
+
+def test_janela_do_streaming_decide_antes_de_ligar_ou_desligar(bag):
+    dag = bag.dags["streaming_janela"]
+    assert dag.schedule == "*/15 * * * *"
+    decidir = dag.get_task("decidir")
+    assert decidir.downstream_task_ids == {"ligar", "desligar"}
+    assert all(dag.get_task(t).retries == 0 for t in ("ligar", "desligar"))
