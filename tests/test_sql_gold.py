@@ -152,3 +152,23 @@ def test_api_tem_modelo_para_as_ligas_com_jogos_futuros():
         "primeira_liga",
         "championship",
     }
+
+
+def test_catalogo_de_ligas_sai_da_silver_e_vai_para_o_bucket():
+    # A plataforma lista as ligas pelo bucket: uma liga nova em
+    # silver.matches aparece no catálogo, com nome, sem mudar o site
+    catalogo = (
+        SQL / "04_gold" / "10_create_table_league_catalog.sql"
+    ).read_text()
+    regra = (
+        SQL / "05_gold_checks" / "12_assert_g11_league_catalog_named.sql"
+    ).read_text()
+    exportar = (
+        SQL.parent / "scripts" / "exportar_tabelas_publicas.sh"
+    ).read_text()
+
+    assert "TABLE `PROJECT.gold.league_catalog`" in catalogo
+    assert "FROM `PROJECT.silver.matches`" in catalogo
+    assert "`PROJECT.silver.leagues`" in catalogo
+    assert "gold.league_catalog`" in regra
+    assert "league_catalog" in exportar

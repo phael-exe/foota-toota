@@ -35,7 +35,7 @@ gold=()
 for liga in "${ligas[@]}"; do
     gold+=("match_features_$liga" "match_training_$liga")
 done
-gold+=(team_summary team_season_stats player_season_stats)
+gold+=(team_summary team_season_stats player_season_stats league_catalog)
 
 exported=()
 
