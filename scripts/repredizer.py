@@ -29,7 +29,7 @@ from pathlib import Path
 
 
 RAIZ = Path(__file__).resolve().parent.parent
-LIGAS = ("brasileirao_serie_a", "epl")
+LIGAS = ("brasileirao_serie_a", "epl", "serie_a")
 LOTE_MAXIMO = 100
 TABELA = "stream.predicoes_lote"
 # Na ordem da tabela (sql/10_stream/09a_create_table_predicoes_lote.sql)

@@ -5,7 +5,7 @@ ASSERT (
     FROM (
         SELECT league_id
         FROM `PROJECT.gold.match_features`
-        WHERE league_id IN ('epl', 'brasileirao_serie_a')
+        WHERE league_id IN ('epl', 'brasileirao_serie_a', 'la_liga', 'serie_a')
         GROUP BY league_id
         HAVING COUNTIF(split_set = 'EVAL') < 300 OR COUNTIF(split_set = 'TEST') < 300
     )

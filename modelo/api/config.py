@@ -60,6 +60,13 @@ LIGAS = {
         Liga(
             "epl", "PL", "boosted_tree_epl", "gold/match_features_epl.parquet"
         ),
+        Liga(
+            "serie_a",
+            "SA",
+            "boosted_tree_serie_a",
+            "gold/match_features_serie_a.parquet",
+            "bronze/football_data_org/competition=SA/matches.jsonl",
+        ),
     )
 }
 

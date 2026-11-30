@@ -20,3 +20,21 @@ SELECT
     IF(m.status = 'finished', m.score_away, NULL) AS label_goals_away
 FROM `PROJECT.gold.match_features_epl` f
 LEFT JOIN `PROJECT.silver.matches` m USING (match_id);
+
+-- 3. La Liga
+CREATE OR REPLACE TABLE `PROJECT.gold.match_training_la_liga` AS
+SELECT
+    f.*,
+    IF(m.status = 'finished', m.score_home, NULL) AS label_goals_home,
+    IF(m.status = 'finished', m.score_away, NULL) AS label_goals_away
+FROM `PROJECT.gold.match_features_la_liga` f
+LEFT JOIN `PROJECT.silver.matches` m USING (match_id);
+
+-- 4. Serie A (Italy)
+CREATE OR REPLACE TABLE `PROJECT.gold.match_training_serie_a` AS
+SELECT
+    f.*,
+    IF(m.status = 'finished', m.score_home, NULL) AS label_goals_home,
+    IF(m.status = 'finished', m.score_away, NULL) AS label_goals_away
+FROM `PROJECT.gold.match_features_serie_a` f
+LEFT JOIN `PROJECT.silver.matches` m USING (match_id);

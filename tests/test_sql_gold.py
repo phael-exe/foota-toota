@@ -53,3 +53,32 @@ def test_gold_de_estatisticas_cobre_times_e_jogadores_com_checagem():
     assert "gold.team_season_stats`" in regra
     assert "gold.player_season_stats`" in regra
 
+
+def test_gold_da_la_liga_tem_features_treino_e_checagens():
+    features = (
+        SQL / "04_gold" / "06_create_poc_match_features.sql"
+    ).read_text()
+    treino = (SQL / "04_gold" / "07_create_poc_match_training.sql").read_text()
+    g6 = (
+        SQL / "05_gold_checks" / "07_assert_g6_poc_split_sizes.sql"
+    ).read_text()
+    g7 = (
+        SQL / "05_gold_checks" / "08_assert_g7_poc_predict_history.sql"
+    ).read_text()
+    g8 = (
+        SQL / "05_gold_checks" / "09_assert_g8_training_labels.sql"
+    ).read_text()
+
+    assert "gold.match_features_la_liga`" in features
+    assert "league_id = 'la_liga'" in features
+    assert "gold.match_training_la_liga`" in treino
+    assert "'la_liga'" in g6
+    assert "'la_liga'" in g7
+    assert "gold.match_training_la_liga`" in g8
+
+    assert "gold.match_features_serie_a`" in features
+    assert "league_id = 'serie_a'" in features
+    assert "gold.match_training_serie_a`" in treino
+    assert "'serie_a'" in g6
+    assert "'serie_a'" in g7
+    assert "gold.match_training_serie_a`" in g8
