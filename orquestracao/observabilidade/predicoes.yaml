@@ -1,0 +1,26 @@
+description: >-
+  Predições feitas pela API do modelo (modelo-api), por liga, versão do modelo, origem
+  declarada (X-Origem) e conta que pediu. Lê os logs JSON de modelo/api/registro.py.
+filter: >-
+  resource.type="cloud_run_revision"
+  AND resource.labels.service_name="modelo-api"
+  AND jsonPayload.evento="predicao"
+labelExtractors:
+  liga: EXTRACT(jsonPayload.liga)
+  versao: EXTRACT(jsonPayload.versao)
+  origem: EXTRACT(jsonPayload.origem)
+  solicitante: EXTRACT(jsonPayload.solicitante)
+metricDescriptor:
+  metricKind: DELTA
+  valueType: INT64
+  unit: "1"
+  displayName: foota-toota predições
+  labels:
+    - key: liga
+      description: league_id da silver (brasileirao_serie_a, epl, serie_a...)
+    - key: versao
+      description: versão do modelo campeão que respondeu
+    - key: origem
+      description: o que o chamador declara no X-Origem (repredicao_diaria...)
+    - key: solicitante
+      description: e-mail da conta no token (Dataflow, Job do batch, pessoa)

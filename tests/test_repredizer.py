@@ -115,3 +115,11 @@ def test_a_tabela_tem_as_colunas_que_o_script_grava():
         re.findall(r"^\s+(\w+)\s+(?:STRING|FLOAT64|TIMESTAMP)", texto, re.M)
     )
     assert colunas == set(rp.COLUNAS)
+
+
+def test_pedidos_a_api_dizem_que_vem_da_repredicao_diaria():
+    # o log de cada predição na API mostra a origem (modelo/api/registro.py)
+    assert rp.cabecalhos("tok") == {
+        "Authorization": "Bearer tok",
+        "X-Origem": "repredicao_diaria",
+    }

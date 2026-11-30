@@ -33,6 +33,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 LOTE_MAXIMO = 100
+# Vai no X-Origem: o log de cada predição na API diz quem a pediu
+ORIGEM = "repredicao_diaria"
 TABELA = "stream.predicoes_lote"
 # Na ordem da tabela (sql/10_stream/09a_create_table_predicoes_lote.sql)
 COLUNAS = (
@@ -75,6 +77,10 @@ def consulta(projeto: str, dias: int, ligas: list[str]) -> str:
               AND TIMESTAMP_ADD(CURRENT_TIMESTAMP(), INTERVAL {int(dias)} DAY)
         ORDER BY kickoff_utc
     """
+
+
+def cabecalhos(token_api: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token_api}", "X-Origem": ORIGEM}
 
 
 def lotes(jogos: list[dict], tamanho: int = LOTE_MAXIMO) -> list[list[dict]]:
@@ -168,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
     if not projeto:
         parser.error("GCP_PROJECT_ID ausente")
     url = url_api(env, projeto)
-    cabecalho = {"Authorization": f"Bearer {token(url)}"}
+    cabecalho = cabecalhos(token(url))
     resultados = []
     with httpx.Client(timeout=120.0) as cliente:
         # o primeiro pedido pode pegar o cold start da API

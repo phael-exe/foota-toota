@@ -1,0 +1,20 @@
+description: >-
+  Pedidos à API do modelo (modelo-api) que não viraram predição, por liga e motivo
+  (fora_da_gold, sem_campeao, indisponivel...). Lê os logs JSON de modelo/api/registro.py.
+filter: >-
+  resource.type="cloud_run_revision"
+  AND resource.labels.service_name="modelo-api"
+  AND jsonPayload.evento="predicao_falhou"
+labelExtractors:
+  liga: EXTRACT(jsonPayload.liga)
+  motivo: EXTRACT(jsonPayload.motivo)
+metricDescriptor:
+  metricKind: DELTA
+  valueType: INT64
+  unit: "1"
+  displayName: foota-toota predições que falharam
+  labels:
+    - key: liga
+      description: league_id pedido (vazio quando o pedido não trouxe)
+    - key: motivo
+      description: o motivo que a API devolve no item do lote
