@@ -28,7 +28,7 @@ roda e confere se deu certo.
 | `streaming_janela` | a cada 15 min | Lê em `gold.partidas_atual` o início dos jogos não encerrados dessas ligas. Janela aberta (um jogo começa em até 1 h ou começou há menos de 3 h) e nenhum job: sobe o Dataflow com o rótulo `ligado_por=janela` e deixa 1 instância quente na API. Janela fechada e o job é da janela: drena e volta a API para 0 | Erro ao consultar, lançar, drenar ou mudar a escala |
 | `coleta_noticias` | 06:00 UTC | Executa o Job `foota-toota-news-job` (notícias para o bronze) | Execução do Job com erro, depois de 1 nova tentativa |
 | `stats_diario` | 07:00 UTC | Executa o Job `foota-toota-stats-job`: coleta estatísticas de times e jogadores (Big Balls Data Top-5 incremental, Football-Data.org elencos/artilheiros das 10 ligas e FPL), reconstrói silver/gold de estatísticas e reexporta o bucket | Job com erro (sem nova tentativa, para preservar as cotas das APIs) |
-| `batch_diario` | 09:00 UTC | Executa o Job `foota-toota-batch`, que atualiza o batch e reexporta o bucket público. Depois espera a plataforma carregar a versão nova e avisa o time por e-mail | Job com erro (sem nova tentativa: a coleta gasta a cota do Football-Data.org), manifesto na mesma versão depois do job, ou a plataforma sem a versão nova em 60 min |
+| `batch_diario` | 09:00 UTC | Executa o Job `foota-toota-batch`, que atualiza o batch e reexporta o bucket público. Depois espera a plataforma carregar a versão nova e registra o aviso no log | Job com erro (sem nova tentativa: a coleta gasta a cota do Football-Data.org), manifesto na mesma versão depois do job, ou a plataforma sem a versão nova em 60 min |
 | `treino_semanal` | segunda 10:00 UTC | Executa o Job `foota-toota-treino` (`modelo/treinar.py`): treina as 9 ligas, promove no Model Registry só a versão que bate o "sempre mandante", as frequências e o campeão atual, com e sem odds, e grava cada liga no Vertex AI Experiments | Job com erro. Liga reprovada não é falha: é um resultado previsto, e fica no Experiments |
 | `disparar_eventos` | manual | Gera os eventos da demo: executa o coletor em modo `replay` com competição, temporada, rodadas e intervalo como parâmetros | Temporada dentro de TRAIN/EVAL do modelo, rodadas malformadas ou rodada sem partidas no bronze |
 | `saude` | a cada 15 min | Confere a API (`/health`), as execuções dos Jobs, o job do Dataflow e o atraso entre evento e predição | Qualquer uma das checagens abaixo |
@@ -64,7 +64,7 @@ arquivos no lugar. A plataforma carrega 12 arquivos (`TABELAS_PLATAFORMA` em
 | `atualizar` | Executa o Job `foota-toota-batch` ([`scripts/atualizar_partidas.sh`](../../scripts/atualizar_partidas.sh)). Ele começa prevendo de novo os jogos dos próximos 7 dias com a gold da véspera (`scripts/repredizer.py`, em `stream.predicoes_lote`). Depois faz a coleta do Football-Data.org e do Football-Data.co.uk (com as odds dos próximos jogos), leva as notícias do bucket para o bronze, reconstrói silver e gold com as checagens e exporta. Uma checagem que falha para o job antes da exportação, e a plataforma continua com a versão anterior |
 | `versao_nova` | Confere que o manifesto mudou de versão |
 | `plataforma_carregou` | Sensor: a cada 2 min, pergunta a versão a `GET /api/futebol/versao` da plataforma, até ela ser a nova. A própria consulta é a requisição que faz a plataforma reler o manifesto |
-| `avisar_time` | Grava no log `foota-toota-avisos` o que mudou (linhas por tabela que a plataforma lê), e a política "foota-toota: dados atualizados" manda o e-mail para `AVISO_EMAILS` |
+| `avisar_time` | Grava no log `foota-toota-avisos` o que mudou (linhas por tabela que a plataforma lê). O e-mail desse aviso está desligado (veja abaixo) |
 
 As predições vão para a plataforma por `gold.predicoes_publicas`, com uma por jogo e no
 `match_id` da silver. A predição guarda o id que o jogo tinha quando foi feita (`fdorg_` para um
@@ -106,10 +106,16 @@ gcloud logging read 'logName="projects/pdm-bia-505511/logs/foota-toota-alertas"'
     --project=pdm-bia-505511 --limit=5 --format='value(timestamp,jsonPayload.mensagem)'
 ```
 
-O aviso de dados novos vai para outra lista. O `batch_diario` grava uma entrada `NOTICE` no log
-`foota-toota-avisos`, e a política "foota-toota: dados atualizados" manda o e-mail para os
-endereços de `AVISO_EMAILS`, separados por vírgula (sem eles, para o `ALERTA_EMAIL`). O e-mail
-diz a versão, a data da exportação e quantas linhas cada tabela da plataforma ganhou.
+O aviso de dados novos fica no log. O `batch_diario` grava uma entrada `NOTICE` no log
+`foota-toota-avisos` com a versão, a data da exportação e quantas linhas cada tabela da plataforma
+ganhou. A política "foota-toota: dados atualizados", que mandava isso por e-mail para
+`AVISO_EMAILS`, está desligada (`"enabled": false` em `orquestracao/aviso.json`): só as falhas
+viram e-mail. Para religar, troque para `true` e rode `orquestracao/infra.sh`.
+
+```bash
+gcloud logging read 'logName="projects/pdm-bia-505511/logs/foota-toota-avisos"' \
+    --project=pdm-bia-505511 --limit=3 --format='value(timestamp,jsonPayload.mensagem)'
+```
 
 ## Operação
 

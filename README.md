@@ -203,7 +203,7 @@ dados:
 | `streaming_janela` | a cada 15 min | liga o Dataflow de 1 h antes de um jogo até 3 h depois e o drena fora da janela |
 | `coleta_noticias` | 06:00 UTC | notícias para o bronze |
 | `stats_diario` | 07:00 UTC | estatísticas de times e jogadores, silver/gold e bucket |
-| `batch_diario` | 09:00 UTC | repredição, batch completo e bucket; espera a plataforma carregar e avisa o time |
+| `batch_diario` | 09:00 UTC | repredição, batch completo e bucket; espera a plataforma carregar e registra o aviso no log |
 | `treino_semanal` | segunda 10:00 UTC | retreino das 9 ligas, com promoção só de quem bate o campeão |
 | `saude` | a cada 15 min | API, execuções dos Jobs, Dataflow, atraso evento→predição, idade do bucket |
 | `disparar_eventos` | manual | replay de rodadas jogadas, para a demo (só temporadas fora do treino) |
@@ -349,7 +349,7 @@ streaming/dataflow.sh parar      # drena e encerra
 Com o Airflow (veja [orquestração](docs/arquitetura/orquestracao.md)):
 
 ```bash
-orquestracao/infra.sh            # service account, firewall do IAP, alerta e aviso por e-mail
+orquestracao/infra.sh            # service account, firewall do IAP, alerta de falha por e-mail
 batch/deploy_job.sh              # Job foota-toota-batch (o batch_diario executa)
 orquestracao/vm.sh criar         # VM do Airflow (uma vez)
 orquestracao/vm.sh enviar        # publica os DAGs e sobe o Airflow

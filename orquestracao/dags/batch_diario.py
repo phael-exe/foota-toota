@@ -13,8 +13,9 @@ já estão no bucket).
 4. `plataforma_carregou`: espera o `/api/futebol/versao` da plataforma mostrar
    a versão nova. Ela relê o manifesto a cada 30 minutos, na próxima requisição,
    e a consulta deste sensor é essa requisição;
-5. `avisar_time`: grava o aviso no log `foota-toota-avisos`, e a política
-   "foota-toota: dados atualizados" manda o e-mail para AVISO_EMAILS.
+5. `avisar_time`: grava o aviso no log `foota-toota-avisos`. A política que o
+   mandava por e-mail ("foota-toota: dados atualizados") está desligada em
+   orquestracao/aviso.json.
 
 Qualquer falha vira alerta para o time de dados, como nos outros DAGs.
 """
