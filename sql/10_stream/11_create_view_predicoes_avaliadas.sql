@@ -1,6 +1,7 @@
 -- Each prediction (gold.predicoes) next to the real result once the match ends: the labels
 -- that arrive through the stream close the MLOps loop (hit rate per model version, round by round). The result
--- comes from the latest finished live event of that match id, else from silver.
+-- comes from the latest finished live event of that match id, else from silver, under the id
+-- silver keeps for the game (gold.partidas_ids: a finished game may have changed id).
 --   SELECT model_version, AVG(IF(hit, 1, 0)) FROM gold.predicoes_avaliadas
 --   WHERE hit IS NOT NULL GROUP BY 1
 CREATE OR REPLACE VIEW `PROJECT.gold.predicoes_avaliadas` AS
@@ -22,4 +23,5 @@ SELECT
        p.predicted_outcome = COALESCE(r.outcome, b.outcome)) AS hit
 FROM `PROJECT.gold.predicoes` p
 LEFT JOIN stream_result r ON r.match_id = p.match_id
-LEFT JOIN batch_result b ON b.match_id = p.match_id;
+LEFT JOIN `PROJECT.gold.partidas_ids` i ON i.id_origem = p.match_id
+LEFT JOIN batch_result b ON b.match_id = COALESCE(i.match_id, p.match_id);

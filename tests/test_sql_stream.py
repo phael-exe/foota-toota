@@ -105,13 +105,58 @@ def test_run_sh_cria_a_tabela_antes_do_alter_em_qualquer_locale(tmp_path):
 def test_predicoes_publicas_saem_no_id_da_silver_depois_do_que_leem():
     nomes = sorted(p.name for p in SQL.glob("*.sql"))
     publicas = nomes.index("12_create_view_predicoes_publicas.sql")
-    assert nomes.index("06_create_view_partidas_unificadas.sql") < publicas
+    assert nomes.index("08_create_view_partidas_ids.sql") < publicas
     assert nomes.index("10_create_view_predicoes.sql") < publicas
     texto = (SQL / "12_create_view_predicoes_publicas.sql").read_text()
-    assert "silver.matches`" in texto
+    assert "gold.partidas_ids`" in texto
     assert "stream_match_id" in texto
     # uma linha por jogo: a plataforma indexa as predições pelo match_id
-    assert "PARTITION BY COALESCE(m.match_id, p.match_id)" in texto
+    assert "PARTITION BY COALESCE(i.match_id, p.match_id)" in texto
+
+
+def test_silver_guarda_o_id_de_cada_fonte_de_cada_jogo():
+    # Encerrado, o jogo fica na silver com o id de outra fonte (fduk_E0_ no
+    # lugar do fdorg_ da predição); o id antigo precisa continuar em algum
+    # lugar para a predição achar o jogo
+    arquivo = RAIZ / "sql" / "02_silver" / "04_create_table_matches.sql"
+    texto = arquivo.read_text()
+    assert "TABLE `PROJECT.silver.match_sources`" in texto
+    assert re.search(
+        r"FROM `PROJECT\.silver\.match_sources`\s+WHERE kept\b", texto
+    )
+
+
+def test_partidas_ids_leva_o_id_de_qualquer_fonte_ao_da_silver():
+    nomes = sorted(p.name for p in SQL.glob("*.sql"))
+    ids = nomes.index("08_create_view_partidas_ids.sql")
+    assert nomes.index("06_create_view_partidas_unificadas.sql") < ids
+    assert ids < nomes.index("11_create_view_predicoes_avaliadas.sql")
+    texto = (SQL / "08_create_view_partidas_ids.sql").read_text()
+    # os ids de todas as fontes do batch e os do stream (replays)
+    assert "silver.match_sources`" in texto
+    assert "origem = 'stream'" in texto
+    assert "silver.matches`" in texto
+    # um id leva a um jogo só
+    assert "PARTITION BY o.match_id" in texto
+
+
+def test_avaliadas_acham_o_resultado_no_id_da_silver():
+    texto = (SQL / "11_create_view_predicoes_avaliadas.sql").read_text()
+    assert "gold.partidas_ids`" in texto
+    assert "COALESCE(i.match_id, p.match_id)" in texto
+
+
+def test_batch_recria_as_views_de_predicao_depois_da_silver():
+    texto = (RAIZ / "scripts" / "atualizar_partidas.sh").read_text()
+    ordem = [
+        "02_silver",
+        "10_stream/08_create_view_partidas_ids.sql",
+        "10_stream/10_create_view_predicoes.sql",
+        "10_stream/11_create_view_predicoes_avaliadas.sql",
+        "10_stream/12_create_view_predicoes_publicas.sql",
+    ]
+    posicoes = [texto.index(nome) for nome in ordem]
+    assert posicoes == sorted(posicoes)
 
 
 def test_exportacao_publica_le_as_predicoes_publicas():

@@ -4,9 +4,13 @@
 -- (8,785 matches, 2003-2024) and the Football-Data.org API (current season of 10 competitions).
 -- Clubs carry the canonical ids of silver.team_map, so one game seen by several sources meets
 -- itself below and is kept once.
+-- Two tables: silver.match_sources holds every source's row of every game, with `kept` on the
+-- one silver.matches keeps. A game changes id when another source takes over (a scheduled EPL
+-- game is fdorg_*, the finished one fduk_E0_*), and whatever was keyed on the old id (a
+-- prediction) finds the game again through match_sources (gold.partidas_ids).
 -- Partitioned by DATE(kickoff_utc), clustered by league_id, home_team_id.
 
-CREATE OR REPLACE TABLE `PROJECT.silver.matches`
+CREATE OR REPLACE TABLE `PROJECT.silver.match_sources`
 PARTITION BY DATE(kickoff_utc)
 CLUSTER BY league_id, home_team_id, away_team_id AS
 
@@ -341,11 +345,20 @@ SELECT
     batch_id,
     source_file,
     ingested_at,
+    source_rank,
+    CASE
+        WHEN league_id = 'champions_league' THEN TRUE
+        WHEN league_id = 'brasileirao_serie_a' THEN fixture_rn = 1
+        ELSE source_rank = COALESCE(best_finished_rank, best_rank)
+             AND (best_finished_rank IS NULL OR status = 'finished')
+    END AS kept
+FROM fixtures;
+
+CREATE OR REPLACE TABLE `PROJECT.silver.matches`
+PARTITION BY DATE(kickoff_utc)
+CLUSTER BY league_id, home_team_id, away_team_id AS
+SELECT
+    * EXCEPT (source_rank, kept),
     CURRENT_TIMESTAMP() AS transformed_at
-FROM fixtures
-WHERE CASE
-    WHEN league_id = 'champions_league' THEN TRUE
-    WHEN league_id = 'brasileirao_serie_a' THEN fixture_rn = 1
-    ELSE source_rank = COALESCE(best_finished_rank, best_rank)
-         AND (best_finished_rank IS NULL OR status = 'finished')
-END;
+FROM `PROJECT.silver.match_sources`
+WHERE kept;

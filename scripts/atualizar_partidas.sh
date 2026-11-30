@@ -110,8 +110,10 @@ cd "$root/sql"
     01_bronze/54_create_external_table_fpl_season_players.sql \
     01_bronze/55_create_table_fpl_season_players.sql \
     02_silver 03_silver_checks 04_gold 05_gold_checks \
+    10_stream/08_create_view_partidas_ids.sql \
     10_stream/09a_create_table_predicoes_lote.sql \
     10_stream/10_create_view_predicoes.sql \
+    10_stream/11_create_view_predicoes_avaliadas.sql \
     10_stream/12_create_view_predicoes_publicas.sql
 
 echo "=== exportação pública"
