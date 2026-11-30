@@ -60,12 +60,25 @@ LIGAS = {
         Liga(
             "epl", "PL", "boosted_tree_epl", "gold/match_features_epl.parquet"
         ),
-        Liga(
-            "serie_a",
-            "SA",
-            "boosted_tree_serie_a",
-            "gold/match_features_serie_a.parquet",
-            "bronze/football_data_org/competition=SA/matches.jsonl",
+        # As ligas europeias com jogos futuros no Football-Data.org; o
+        # histórico vem do Football-Data.co.uk desde 2022/23
+        *(
+            Liga(
+                league_id,
+                codigo,
+                f"boosted_tree_{league_id}",
+                f"gold/match_features_{league_id}.parquet",
+                f"bronze/football_data_org/competition={codigo}/matches.jsonl",
+            )
+            for league_id, codigo in (
+                ("serie_a", "SA"),
+                ("la_liga", "PD"),
+                ("bundesliga", "BL1"),
+                ("ligue_1", "FL1"),
+                ("eredivisie", "DED"),
+                ("primeira_liga", "PPL"),
+                ("championship", "ELC"),
+            )
         ),
     )
 }

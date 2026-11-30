@@ -83,12 +83,26 @@ def test_so_predicoes_que_deram_certo_viram_linha():
     ]
 
 
-def test_consulta_pega_so_jogos_agendados_das_ligas_com_modelo():
-    sql = rp.consulta("p", dias=7)
+def test_consulta_pega_so_jogos_agendados_das_ligas_pedidas():
+    sql = rp.consulta("p", dias=7, ligas=["serie_a", "la_liga"])
     assert "`p.gold.match_features`" in sql
     assert "status = 'scheduled'" in sql
-    assert "'brasileirao_serie_a'" in sql and "'epl'" in sql
+    assert "league_id IN ('serie_a', 'la_liga')" in sql
     assert "INTERVAL 7 DAY" in sql
+
+
+def test_ligas_sao_as_que_tem_campeao_no_health_da_api():
+    # Uma liga entra na repredição quando ganha um campeão no Registry, sem
+    # lista para manter aqui; sem campeão ou com a gold vazia, fica de fora
+    saude = {
+        "ligas": {
+            "epl": {"versao": "3", "motivo": None, "partidas": 4939},
+            "serie_a": {"versao": "1", "motivo": None, "partidas": 380},
+            "la_liga": {"versao": None, "motivo": "sem_campeao", "partidas": 1},
+            "ligue_1": {"versao": "1", "motivo": None, "partidas": 0},
+        }
+    }
+    assert rp.ligas_com_campeao(saude) == ["epl", "serie_a"]
 
 
 def test_a_tabela_tem_as_colunas_que_o_script_grava():

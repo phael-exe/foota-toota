@@ -5,7 +5,10 @@ ASSERT (
     FROM (
         SELECT league_id
         FROM `PROJECT.gold.match_features`
-        WHERE league_id IN ('epl', 'brasileirao_serie_a', 'la_liga', 'serie_a')
+        WHERE league_id IN (
+            'brasileirao_serie_a', 'epl', 'serie_a', 'la_liga', 'bundesliga', 'ligue_1',
+            'eredivisie', 'primeira_liga', 'championship'
+        )
           AND split_set = 'PREDICT'
         GROUP BY league_id
         HAVING COUNTIF(has_full_history) < 0.5 * COUNT(*)

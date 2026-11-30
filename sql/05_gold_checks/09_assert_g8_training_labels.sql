@@ -14,6 +14,21 @@ ASSERT (
         UNION ALL
         SELECT label_outcome, label_goals_home, label_goals_away
         FROM `PROJECT.gold.match_training_serie_a`
+        UNION ALL
+        SELECT label_outcome, label_goals_home, label_goals_away
+        FROM `PROJECT.gold.match_training_bundesliga`
+        UNION ALL
+        SELECT label_outcome, label_goals_home, label_goals_away
+        FROM `PROJECT.gold.match_training_ligue_1`
+        UNION ALL
+        SELECT label_outcome, label_goals_home, label_goals_away
+        FROM `PROJECT.gold.match_training_eredivisie`
+        UNION ALL
+        SELECT label_outcome, label_goals_home, label_goals_away
+        FROM `PROJECT.gold.match_training_primeira_liga`
+        UNION ALL
+        SELECT label_outcome, label_goals_home, label_goals_away
+        FROM `PROJECT.gold.match_training_championship`
     )
     WHERE label_outcome IS NOT NULL
       AND (label_goals_home IS NULL OR label_goals_away IS NULL

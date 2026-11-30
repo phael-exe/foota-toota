@@ -29,11 +29,13 @@ silver=(teams matches matches_brasileirao matches_epl matches_serie_a
         standings match_stats match_goals match_odds
         match_tactics match_weather news_articles transfers player_valuations
         players player_match_stats player_season_stats)
-gold=(match_features_brasileirao match_features_epl match_features_la_liga
-      match_features_serie_a
-      match_training_brasileirao match_training_epl match_training_la_liga
-      match_training_serie_a
-      team_summary team_season_stats player_season_stats)
+# As fatias por liga são o que a API do modelo e o treino leem (modelo/api/config.py)
+ligas=(brasileirao epl serie_a la_liga bundesliga ligue_1 eredivisie primeira_liga championship)
+gold=()
+for liga in "${ligas[@]}"; do
+    gold+=("match_features_$liga" "match_training_$liga")
+done
+gold+=(team_summary team_season_stats player_season_stats)
 
 exported=()
 
