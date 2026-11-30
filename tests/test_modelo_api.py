@@ -916,3 +916,11 @@ def test_quem_pediu_sai_do_token_como_o_cloud_run_entrega():
     assert api.solicitante(entregue) == conta
     assert api.solicitante(f"Bearer {cabecalho}.{carga}.x") == conta
     assert api.solicitante("Basic dXN1YXJpbzpzZW5oYQ==") is None
+
+
+def test_toda_liga_acha_o_jogo_do_replay_pelo_bronze_do_football_data_org():
+    # O replay traz ids fdorg_ de jogos que a gold guarda com o id de outra
+    # fonte; o de-para de clubes sai do bronze público de cada competição
+    for liga in api.LIGAS.values():
+        caminho = f"competition={liga.competicao}/matches.jsonl"
+        assert liga.bronze_fdorg == f"bronze/football_data_org/{caminho}"

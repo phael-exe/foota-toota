@@ -56,9 +56,12 @@ LIGAS = {
             "gold/match_features_brasileirao.parquet",
             "bronze/football_data_org/competition=BSA/matches.jsonl",
         ),
-        # Só no batch, com ids da Big Balls: entra pelo /predict
         Liga(
-            "epl", "PL", "boosted_tree_epl", "gold/match_features_epl.parquet"
+            "epl",
+            "PL",
+            "boosted_tree_epl",
+            "gold/match_features_epl.parquet",
+            "bronze/football_data_org/competition=PL/matches.jsonl",
         ),
         # As ligas europeias com jogos futuros no Football-Data.org; o
         # histórico vem do Football-Data.co.uk desde 2022/23
