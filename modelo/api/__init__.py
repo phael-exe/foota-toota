@@ -68,6 +68,7 @@ from .predicao import (
     probabilidades,
     vetor,
 )
+from .registro import LogJson, saida_de_log, solicitante, trace
 from .rotas import (
     Pedido,
     criar_app,
@@ -87,6 +88,7 @@ __all__ = [
     "Features",
     "Fonte",
     "Liga",
+    "LogJson",
     "Modelo",
     "Modelos",
     "PastaLocal",
@@ -103,6 +105,9 @@ __all__ = [
     "predicao",
     "prediction_id",
     "probabilidades",
+    "saida_de_log",
+    "solicitante",
+    "trace",
     "validar",
     "vetor",
 ]

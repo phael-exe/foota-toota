@@ -746,3 +746,160 @@ def test_composto_sobrevive_a_joblib_e_funciona_na_api(tmp_path):
     assert r_com["prob_home"] == 0.7
     assert r_sem["prob_home"] == 0.5
     assert r_sim["prob_home"] == 0.5
+
+
+# --- logs no Cloud Logging --------------------------------------------------
+
+
+def _jwt(email: str | None) -> str:
+    import base64
+
+    def b64(dado: dict) -> str:
+        texto = json.dumps(dado).encode()
+        return base64.urlsafe_b64encode(texto).decode().rstrip("=")
+
+    carga = {"aud": "https://modelo-api"} | ({"email": email} if email else {})
+    return f"{b64({'alg': 'RS256'})}.{b64(carga)}.assinatura"
+
+
+def _registros(caplog, evento: str) -> list[dict]:
+    return [
+        r.campos
+        for r in caplog.records
+        if getattr(r, "campos", {}).get("evento") == evento
+    ]
+
+
+def test_predicao_vira_log_com_liga_modelo_e_quem_pediu(fonte, caplog):
+    caplog.set_level("INFO", logger="modelo")
+    app = api.criar_app(
+        api.Config(projeto="p"),
+        features={BSA.league_id: Loja().features},
+        modelos=api.Modelos(fonte, 600.0),
+        relogio=lambda: AGORA,
+    )
+    conta = "dataflow@p.iam.gserviceaccount.com"
+
+    corpo = (
+        TestClient(app)
+        .post(
+            "/predict",
+            json={"match_id": "fdorg_555047"},
+            headers={
+                "Authorization": f"Bearer {_jwt(conta)}",
+                "X-Origem": "dataflow",
+                "X-Cloud-Trace-Context": "abc123/1;o=1",
+            },
+        )
+        .json()
+    )
+
+    [registro] = _registros(caplog, "predicao")
+    assert registro["liga"] == "brasileirao_serie_a"
+    assert registro["match_id"] == "fdorg_555047"
+    assert registro["prediction_id"] == corpo["prediction_id"]
+    assert registro["modelo"] == "boosted_tree_brasileirao"
+    assert registro["versao"] == "3"
+    probs = (
+        registro["prob_home"],
+        registro["prob_draw"],
+        registro["prob_away"],
+    )
+    assert probs == (0.5, 0.3, 0.2)
+    assert registro["resultado_previsto"] == "home"
+    assert registro["solicitante"] == conta
+    assert registro["origem"] == "dataflow"
+    # o log da predição aparece dentro da requisição no Logs Explorer
+    trace = registro["logging.googleapis.com/trace"]
+    assert trace == "projects/p/traces/abc123"
+
+
+def test_predicao_sem_token_legivel_ainda_responde_e_registra(cliente, caplog):
+    caplog.set_level("INFO", logger="modelo")
+    for cabecalho in ({}, {"Authorization": "Bearer lixo"}, None):
+        resp = cliente.post(
+            "/predict",
+            json={"match_id": "fdorg_555047"},
+            headers=cabecalho
+            if cabecalho is not None
+            else {"Authorization": f"Bearer {_jwt(None)}"},
+        )
+        assert resp.status_code == 200
+    registros = _registros(caplog, "predicao")
+    assert [r["solicitante"] for r in registros] == [None, None, None]
+    assert [r["origem"] for r in registros] == [None, None, None]
+
+
+def test_falha_vira_log_com_o_motivo(cliente, caplog):
+    caplog.set_level("INFO", logger="modelo")
+
+    cliente.post("/predict", json={"match_id": "fdorg_1"})
+
+    [registro] = _registros(caplog, "predicao_falhou")
+    assert registro["match_id"] == "fdorg_1"
+    assert registro["motivo"] == "fora_da_gold"
+    assert registro["status"] == 404
+    [falha] = [r for r in caplog.records if hasattr(r, "campos")]
+    assert falha.levelname == "WARNING"
+
+
+def test_lote_registra_cada_predicao_e_um_resumo(cliente, caplog):
+    caplog.set_level("INFO", logger="modelo")
+
+    cliente.post(
+        "/predict/lote",
+        json={
+            "pedidos": [{"match_id": "fdorg_555047"}, {"match_id": "fdorg_1"}]
+        },
+        headers={"X-Origem": "repredicao_diaria"},
+    )
+
+    assert len(_registros(caplog, "predicao")) == 1
+    assert len(_registros(caplog, "predicao_falhou")) == 1
+    [resumo] = _registros(caplog, "lote")
+    assert resumo["pedidos"] == 2
+    assert resumo["predicoes"] == 1
+    assert resumo["por_liga"] == {"brasileirao_serie_a": 1}
+    assert resumo["falhas"] == {"fora_da_gold": 1}
+    assert resumo["origem"] == "repredicao_diaria"
+    assert resumo["duracao_ms"] >= 0
+
+
+def test_log_json_tem_severidade_mensagem_e_os_campos():
+    import logging
+
+    registro = logging.LogRecord(
+        "modelo", logging.WARNING, __file__, 1, "sem predição %s", ("x",), None
+    )
+    registro.campos = {"evento": "predicao_falhou", "motivo": "fora_da_gold"}
+
+    saida = json.loads(api.LogJson().format(registro))
+
+    assert saida["severity"] == "WARNING"
+    assert saida["message"] == "sem predição x"
+    assert saida["evento"] == "predicao_falhou"
+    assert saida["motivo"] == "fora_da_gold"
+
+
+def test_log_json_leva_o_erro_junto():
+    import logging
+
+    try:
+        raise ValueError("quebrou")
+    except ValueError:
+        import sys as _sys
+
+        registro = logging.LogRecord(
+            "modelo", logging.ERROR, __file__, 1, "erro", (), _sys.exc_info()
+        )
+
+    saida = json.loads(api.LogJson().format(registro))
+
+    assert saida["severity"] == "ERROR"
+    assert "ValueError: quebrou" in saida["message"]
+
+
+def test_no_cloud_run_o_log_sai_em_json_e_na_maquina_em_texto():
+    assert isinstance(api.saida_de_log(nuvem=True).formatter, api.LogJson)
+    local = api.saida_de_log(nuvem=False).formatter
+    assert local is not None and not isinstance(local, api.LogJson)
