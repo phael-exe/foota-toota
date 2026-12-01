@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Smart Soccer Hub — Trabalho Final PDM_BIA</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+
+  :root {
+    --canvas: #060606;
+    --surface: #131313;
+    --surface-2: #1b1b1b;
+    --line: #2a2a2a;
+    --line-strong: #3a3a3a;
+    --ink: #f4f4f4;
+    --ink-soft: #c8c8c6;
+    --ink-muted: #989995;
+    --accent: #dfff03;
+    --accent-soft: #252b09;
+    --accent-line: #495702;
+    --teal: #34d399;
+    --blue: #60a5fa;
+    --amber: #fbbf24;
+    --danger: #ff3b5c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  @page {
+    size: 13.333in 7.5in;
+    margin: 0;
+  }
+
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .slide {
+    width: 13.333in;
+    height: 7.5in;
+    background: var(--canvas);
+    position: relative;
+    overflow: hidden;
+    page-break-after: always;
+    padding: 0.48in 0.62in 0.52in 0.62in;
+    display: flex;
+    flex-direction: column;
+  }
+  .slide:last-child { page-break-after: auto; }
+
+  /* Subtle top accent bar */
+  .slide::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 5px;
+    background: linear-gradient(90deg, var(--accent) 0%, #8fb300 45%, #222 100%);
+  }
+
+  .kicker {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+
+  h1, h2 {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+
+  h2 {
+    font-size: 29px;
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: 16px;
+  }
+
+  .subtitle {
+    font-size: 14.5px;
+    color: var(--ink-soft);
+    line-height: 1.45;
+  }
+
+  .footer {
+    position: absolute;
+    bottom: 0.24in;
+    left: 0.62in;
+    right: 0.62in;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10.5px;
+    color: var(--ink-muted);
+    border-top: 1px solid #1e1e1e;
+    padding-top: 8px;
+  }
+  .footer .page-num {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; flex: 1; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .card.highlight {
+    background: linear-gradient(180deg, #171a07 0%, #121212 100%);
+    border-color: var(--accent-line);
+  }
+
+  .card-title {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .badge {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid var(--accent-line);
+  }
+  .badge.teal { background: #0a241b; color: var(--teal); border-color: #164e3b; }
+  .badge.blue { background: #0c1f3a; color: var(--blue); border-color: #1d4276; }
+  .badge.amber { background: #2b1e05; color: var(--amber); border-color: #5c3f08; }
+
+  .kpi-num {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+  .kpi-label {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    margin-top: 4px;
+    line-height: 1.3;
+  }
+
+  ul.clean {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  ul.clean li {
+    font-size: 13px;
+    color: var(--ink-soft);
+    line-height: 1.4;
+    padding-left: 14px;
+    position: relative;
+  }
+  ul.clean li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  ul.clean li strong { color: var(--ink); font-weight: 600; }
+
+  code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    background: #1f1f1f;
+    color: #e6f48a;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid #2d2d2d;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  th {
+    text-align: left;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--line-strong);
+    background: #161616;
+  }
+  td {
+    padding: 6.5px 10px;
+    border-bottom: 1px solid #1e1e1e;
+    color: var(--ink-soft);
+  }
+  td strong { color: var(--ink); }
+  td.num, th.num { text-align: right; font-family: 'JetBrains Mono', monospace; }
+  tr.accent-row td { background: #161a07; color: var(--ink); }
+  tr.accent-row td.hi { color: var(--accent); font-weight: 700; }
+
+  a { color: var(--accent); text-decoration: none; }
+
+  /* Cover Slide specific */
+  .cover {
+    justify-content: space-between;
+    background:
+      radial-gradient(circle at 86% 18%, rgba(223, 255, 3, 0.14) 0%, rgba(6, 6, 6, 0) 42%),
+      radial-gradient(circle at 12% 88%, rgba(52, 211, 153, 0.08) 0%, rgba(6, 6, 6, 0) 40%),
+      var(--canvas);
+  }
+  .cover-title {
+    font-size: 58px;
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    margin-bottom: 14px;
+  }
+  .cover-title span { color: var(--accent); }
+  .cover-meta {
+    display: flex;
+    gap: 24px;
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    margin-top: 22px;
+  }
+  .link-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--ink);
+  }
+  .link-pill .lbl {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    text-transform: uppercase;
+    display: block;
+  }
+  .link-pill .url {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    color: var(--ink-soft);
+  }
+
+  .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<!-- ==================== SLIDE 1: CAPA ==================== -->
+<section class="slide cover">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <div class="kicker" style="margin:0;">PDM_BIA · INF/UFG · TRABALHO FINAL</div>
+    <span class="badge">PRODUÇÃO EM NUVEM · GCP + AIRFLOW 3</span>
+  </div>
+
+  <div style="margin-top: 18px;">
+    <h1 class="cover-title">Smart Soccer <span>Hub</span></h1>
+    <p style="font-size: 21px; font-weight: 600; color: var(--ink); margin-bottom: 10px;">
+      Pipeline Completo Integrado, Inferência em Tempo Real e Orquestração
+    </p>
+    <p class="subtitle" style="max-width: 820px;">
+      Ecossistema ponta a ponta de Engenharia de Dados e MLOps para futebol: ingestão Batch (Medallion),
+      Streaming no Dataflow com inferência em tempo real via Cloud Run, 9 modelos campeões no Vertex AI,
+      orquestração com Airflow 3 e plataforma web com chat de IA.
+    </p>
+
+    <div class="cover-meta">
+      <div><strong style="color:var(--ink);">Equipe:</strong> Raphael · André · Wagner</div>
+      <div><strong style="color:var(--ink);">Entrega:</strong> 02/12/2026</div>
+      <div><strong style="color:var(--ink);">Apresentação:</strong> 04/12/2026</div>
+    </div>
+  </div>
+
+  <div style="display:grid; grid-template-columns: 1.15fr 1.15fr 0.9fr; gap: 14px; margin-bottom: 18px;">
+    <a class="link-pill" href="https://github.com/phael-exe/smart-soccer-hub">
+      <div>
+        <span class="lbl">Repositório GitHub (Código Completo)</span>
+        <span class="url">github.com/phael-exe/smart-soccer-hub</span>
+      </div>
+    </a>
+    <a class="link-pill" href="https://soccer-hub-web-259292887756.us-central1.run.app">
+      <div>
+        <span class="lbl">Plataforma Web em Produção</span>
+        <span class="url">soccer-hub-web-259292887756.us-central1.run.app</span>
+      </div>
+    </a>
+    <a class="link-pill" href="https://storage.googleapis.com/foota-toota-505511/_manifest.json">
+      <div>
+        <span class="lbl">Manifesto Público (Parquet)</span>
+        <span class="url">foota-toota-505511/_manifest.json</span>
+      </div>
+    </a>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 2: ARQUITETURA FIM A FIM ==================== -->
+<section class="slide">
+  <div class="kicker">01 · Visão Geral</div>
+  <h2>Arquitetura Integrada Ponta a Ponta (Batch + Streaming + ML + Orquestração)</h2>
+
+  <div class="card" style="padding: 14px; flex: 1; display:flex; flex-direction:column; justify-content:center;">
+    <svg viewBox="0 0 1160 445" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="font-family: 'Inter', sans-serif;">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#dfff03"/>
+        </marker>
+        <marker id="arr-soft" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#60a5fa"/>
+        </marker>
+        <marker id="arr-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#888"/>
+        </marker>
+      </defs>
+
+      <!-- Group 1: BATCH -->
+      <rect x="10" y="10" width="525" height="145" rx="12" fill="#111" stroke="#2d2d2d"/>
+      <text x="26" y="32" fill="#dfff03" font-size="11" font-weight="700" font-family="JetBrains Mono">1. FLUXO BATCH (MEDALLION · BIGQUERY + GCS)</text>
+
+      <rect x="26" y="48" width="112" height="86" rx="8" fill="#1a1a1a" stroke="#333"/>
+      <text x="82" y="72" fill="#f4f4f4" font-size="11.5" font-weight="700" text-anchor="middle">6 Fontes</text>
+      <text x="82" y="90" fill="#9e9f9b" font-size="9.5" text-anchor="middle">FD.org · FD.co.uk</text>
+      <text x="82" y="104" fill="#9e9f9b" font-size="9.5" text-anchor="middle">Big Balls · TM</text>
+      <text x="82" y="118" fill="#9e9f9b" font-size="9.5" text-anchor="middle">FPL · RSS</text>
+
+      <rect x="158" y="48" width="102" height="86" rx="8" fill="#1a1a1a" stroke="#333"/>
+      <text x="209" y="76" fill="#fbbf24" font-size="12" font-weight="700" text-anchor="middle">Bronze</text>
+      <text x="209" y="94" fill="#9e9f9b" font-size="9.5" text-anchor="middle">GCS + Ext/Nativa</text>
+      <text x="209" y="110" fill="#9e9f9b" font-size="9.5" text-anchor="middle">Backup automático</text>
+
+      <rect x="280" y="48" width="110" height="86" rx="8" fill="#1a1a1a" stroke="#333"/>
+      <text x="335" y="76" fill="#c8c8c6" font-size="12" font-weight="700" text-anchor="middle">Silver</text>
+      <text x="335" y="94" fill="#9e9f9b" font-size="9.5" text-anchor="middle">29.741 partidas</text>
+      <text x="335" y="110" fill="#34d399" font-size="9.5" text-anchor="middle">ASSERT S1–S26</text>
+
+      <rect x="410" y="48" width="110" height="86" rx="8" fill="#171b07" stroke="#495702"/>
+      <text x="465" y="76" fill="#dfff03" font-size="12" font-weight="700" text-anchor="middle">Gold</text>
+      <text x="465" y="94" fill="#c8c8c6" font-size="9.5" text-anchor="middle">Elo + Forma + Odds</text>
+      <text x="465" y="110" fill="#34d399" font-size="9.5" text-anchor="middle">Zero leak G1–G11</text>
+
+      <line x1="138" y1="91" x2="154" y2="91" stroke="#888" stroke-width="1.8" marker-end="url(#arr-gray)"/>
+      <line x1="260" y1="91" x2="276" y2="91" stroke="#888" stroke-width="1.8" marker-end="url(#arr-gray)"/>
+      <line x1="390" y1="91" x2="406" y2="91" stroke="#dfff03" stroke-width="1.8" marker-end="url(#arr)"/>
+
+      <!-- Group 2: STREAMING -->
+      <rect x="10" y="170" width="525" height="150" rx="12" fill="#111" stroke="#2d2d2d"/>
+      <text x="26" y="192" fill="#60a5fa" font-size="11" font-weight="700" font-family="JetBrains Mono">2. FLUXO STREAMING + INFERÊNCIA EM TEMPO REAL</text>
+
+      <rect x="26" y="208" width="112" height="94" rx="8" fill="#1a1a1a" stroke="#333"/>
+      <text x="82" y="232" fill="#f4f4f4" font-size="11.5" font-weight="700" text-anchor="middle">Coletor / Replay</text>
+      <text x="82" y="250" fill="#9e9f9b" font-size="9.5" text-anchor="middle">Cloud Run Job</text>
+      <text x="82" y="266" fill="#9e9f9b" font-size="9.5" text-anchor="middle">9 ligas · a cada 5m</text>
+      <text x="82" y="282" fill="#60a5fa" font-size="9.5" text-anchor="middle">só diffs (event_id)</text>
+
+      <rect x="158" y="208" width="102" height="94" rx="8" fill="#0d1e33" stroke="#1d4276"/>
+      <text x="209" y="236" fill="#60a5fa" font-size="12" font-weight="700" text-anchor="middle">Pub/Sub</text>
+      <text x="209" y="254" fill="#c8c8c6" font-size="9.5" text-anchor="middle">tópico: eventos</text>
+      <text x="209" y="272" fill="#9e9f9b" font-size="9" text-anchor="middle">sub BQ (7.398)</text>
+      <text x="209" y="286" fill="#9e9f9b" font-size="9" text-anchor="middle">sub Dataflow (7d)</text>
+
+      <rect x="280" y="208" width="112" height="94" rx="8" fill="#171b07" stroke="#495702"/>
+      <text x="336" y="234" fill="#dfff03" font-size="12" font-weight="700" text-anchor="middle">Dataflow</text>
+      <text x="336" y="252" fill="#c8c8c6" font-size="9.5" text-anchor="middle">Apache Beam</text>
+      <text x="336" y="268" fill="#9e9f9b" font-size="9" text-anchor="middle">Flex Template</text>
+      <text x="336" y="284" fill="#34d399" font-size="9" text-anchor="middle">valida + /predict/lote</text>
+
+      <rect x="410" y="208" width="110" height="94" rx="8" fill="#1a1a1a" stroke="#333"/>
+      <text x="465" y="232" fill="#f4f4f4" font-size="11" font-weight="700" text-anchor="middle">BigQuery Stream</text>
+      <text x="465" y="250" fill="#c8c8c6" font-size="9.2" text-anchor="middle">stream.partidas</text>
+      <text x="465" y="266" fill="#9e9f9b" font-size="9" text-anchor="middle">quarentena (522)</text>
+      <text x="465" y="282" fill="#dfff03" font-size="9.2" text-anchor="middle">gold.predicoes*</text>
+
+      <line x1="138" y1="255" x2="154" y2="255" stroke="#60a5fa" stroke-width="1.8" marker-end="url(#arr-soft)"/>
+      <line x1="260" y1="255" x2="276" y2="255" stroke="#60a5fa" stroke-width="1.8" marker-end="url(#arr-soft)"/>
+      <line x1="392" y1="255" x2="406" y2="255" stroke="#dfff03" stroke-width="1.8" marker-end="url(#arr)"/>
+
+      <!-- Group 3: MLOPS & SERVING -->
+      <rect x="560" y="10" width="295" height="235" rx="12" fill="#111" stroke="#2d2d2d"/>
+      <text x="576" y="32" fill="#34d399" font-size="11" font-weight="700" font-family="JetBrains Mono">3. MLOPS &amp; INFERÊNCIA</text>
+
+      <rect x="578" y="48" width="260" height="54" rx="8" fill="#1a1a1a" stroke="#333"/>
+      <text x="708" y="70" fill="#f4f4f4" font-size="11.5" font-weight="700" text-anchor="middle">Retreino Semanal + Vertex AI</text>
+      <text x="708" y="88" fill="#9e9f9b" font-size="9.5" text-anchor="middle">9 campeões · Registry + Experiments + Gate</text>
+
+      <rect x="578" y="118" width="260" height="60" rx="8" fill="#171b07" stroke="#dfff03"/>
+      <text x="708" y="141" fill="#dfff03" font-size="12.5" font-weight="700" text-anchor="middle">modelo-api (Cloud Run · FastAPI)</text>
+      <text x="708" y="160" fill="#c8c8c6" font-size="9.5" text-anchor="middle">POST /predict · /predict/lote · GET /health (ID Token)</text>
+
+      <rect x="578" y="192" width="260" height="40" rx="8" fill="#0a241b" stroke="#164e3b"/>
+      <text x="708" y="216" fill="#34d399" font-size="10.5" font-weight="600" text-anchor="middle">Cloud Logging JSON → Painel Cloud Monitoring</text>
+
+      <line x1="708" y1="102" x2="708" y2="114" stroke="#dfff03" stroke-width="1.8" marker-end="url(#arr)"/>
+      <line x1="708" y1="178" x2="708" y2="189" stroke="#34d399" stroke-width="1.5" marker-end="url(#arr)"/>
+
+      <!-- Group 4: BUCKET + PLATAFORMA -->
+      <rect x="875" y="10" width="275" height="310" rx="12" fill="#111" stroke="#2d2d2d"/>
+      <text x="891" y="32" fill="#dfff03" font-size="11" font-weight="700" font-family="JetBrains Mono">4. ENTREGA &amp; PLATAFORMA</text>
+
+      <rect x="893" y="48" width="238" height="72" rx="8" fill="#1a1a1a" stroke="#3a3a3a"/>
+      <text x="1012" y="72" fill="#f4f4f4" font-size="12" font-weight="700" text-anchor="middle">Bucket Público GCS</text>
+      <text x="1012" y="90" fill="#9e9f9b" font-size="9.5" text-anchor="middle">Parquet/CSV + _manifest.json</text>
+      <text x="1012" y="106" fill="#34d399" font-size="9.5" text-anchor="middle">Cache-Control: no-cache</text>
+
+      <rect x="893" y="142" width="238" height="160" rx="8" fill="#171b07" stroke="#495702"/>
+      <text x="1012" y="168" fill="#dfff03" font-size="13.5" font-weight="800" text-anchor="middle">Smart Soccer Hub</text>
+      <text x="1012" y="186" fill="#c8c8c6" font-size="10" text-anchor="middle">Cloud Run · Monorepo plataforma/</text>
+      <text x="1012" y="210" fill="#f4f4f4" font-size="10" text-anchor="middle">• Web: Next.js + TanStack Query</text>
+      <text x="1012" y="228" fill="#f4f4f4" font-size="10" text-anchor="middle">• API: FastAPI + DuckDB/Postgres</text>
+      <text x="1012" y="246" fill="#f4f4f4" font-size="10" text-anchor="middle">• Agents: LangGraph + Claude + MCP</text>
+      <text x="1012" y="264" fill="#9e9f9b" font-size="9.5" text-anchor="middle">• Obs: OTel + Grafana + Langfuse</text>
+      <text x="1012" y="286" fill="#34d399" font-size="9.5" text-anchor="middle">Sync automático a cada 30 min</text>
+
+      <line x1="1012" y1="120" x2="1012" y2="138" stroke="#dfff03" stroke-width="2" marker-end="url(#arr)"/>
+
+      <!-- Group 5: AIRFLOW -->
+      <rect x="10" y="338" width="1140" height="96" rx="12" fill="#161616" stroke="#3b3b3b"/>
+      <text x="28" y="362" fill="#fbbf24" font-size="11.5" font-weight="700" font-family="JetBrains Mono">5. ORQUESTRAÇÃO &amp; AUTOMAÇÃO — APACHE AIRFLOW 3.3.2 (VM COMPUTE ENGINE · 9 DAGS + ALERTAS)</text>
+      <text x="28" y="388" fill="#f4f4f4" font-size="11.5">Dispara coletores (5m), batch/stats/notícias diários, retreino semanal, liga/drena Dataflow na janela dos jogos (15m),</text>
+      <text x="28" y="408" fill="#c8c8c6" font-size="11.5">monitora saúde (API, Jobs, Dataflow, atraso, bucket) e gera alertas por e-mail via Cloud Monitoring + replay controlado para demo.</text>
+
+      <!-- Cross-group arrows -->
+      <path d="M 520 75 L 574 75" stroke="#dfff03" stroke-width="1.8" fill="none" marker-end="url(#arr)"/>
+      <path d="M 465 48 L 465 4 L 1012 4 L 1012 44" stroke="#888" stroke-width="1.4" stroke-dasharray="5,4" fill="none" marker-end="url(#arr-gray)"/>
+      <path d="M 336 208 L 336 160 L 548 160 L 548 148 L 574 148" stroke="#dfff03" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+      <rect x="385" y="149" width="112" height="18" rx="4" fill="#060606"/>
+      <text x="441" y="162" fill="#dfff03" font-size="9.5" font-weight="700" text-anchor="middle">POST /predict/lote</text>
+    </svg>
+  </div>
+
+  <div class="footer">
+    <span>Smart Soccer Hub (Foota Toota) · PDM_BIA · INF/UFG</span>
+    <span class="page-num">02 / 09</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 3: BATCH & MEDALLION ==================== -->
+<section class="slide">
+  <div class="kicker">02 · Camada Batch &amp; Qualidade</div>
+  <h2>Arquitetura Medallion no BigQuery: 12 Ligas sem Vazamento Temporal</h2>
+
+  <div class="grid-4" style="margin-bottom: 16px;">
+    <div class="card highlight">
+      <div class="kpi-num">29.741</div>
+      <div class="kpi-label">Partidas canônicas em <code>silver.matches</code> (12 ligas desde 2003)</div>
+    </div>
+    <div class="card">
+      <div class="kpi-num" style="color:var(--ink);">58.322</div>
+      <div class="kpi-label">Jogadores e <strong>100.702</strong> estatísticas individuais por partida</div>
+    </div>
+    <div class="card">
+      <div class="kpi-num" style="color:var(--teal);">37</div>
+      <div class="kpi-label">Regras <code>ASSERT</code> bloqueantes (<code>S1–S26</code> Silver + <code>G1–G11</code> Gold)</div>
+    </div>
+    <div class="card">
+      <div class="kpi-num" style="color:var(--blue);">0</div>
+      <div class="kpi-label">Vazamentos temporais (<code>features_ate &lt; kickoff_utc</code> validado)</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Pipeline Medallion e Exportação Atômica <span class="badge">DIÁRIO 09h UTC</span></div>
+      <ul class="clean">
+        <li><strong>Bronze (<code>sql/01_bronze</code>):</strong> 6 fontes (Football-Data.org, Football-Data.co.uk, Big Balls Data, Transfermarkt, FPL, RSS) com backup automático antes de sobrescrever.</li>
+        <li><strong>Silver (<code>sql/02_silver</code>):</strong> modelo canônico com <code>silver.team_map</code> unificando IDs de 316 clubes entre fontes distintas, além de odds (22.907), notícias (24.046), transferências (175.165) e valores de mercado (656.301).</li>
+        <li><strong>Gold (<code>sql/04_gold</code>):</strong> forma nos últimos 5 jogos, média na temporada, descanso, confronto direto, <strong>Elo histórico</strong> (<code>gold.match_elo</code>) e probabilidades implícitas do mercado (sem margem da casa).</li>
+        <li><strong>Publicação atômica:</strong> exporta Parquets com <code>Cache-Control: no-cache</code> e só grava o <code>_manifest.json</code> por último — se qualquer <code>ASSERT</code> falhar, a plataforma segue na versão anterior.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Volumetria Real no Bucket Público <span class="badge teal">01/12/2026</span></div>
+      <table>
+        <thead>
+          <tr><th>Tabela / Arquivo</th><th class="num">Linhas</th><th>Papel</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>silver/matches.parquet</code></td><td class="num"><strong>29.741</strong></td><td>12 ligas (histórico + futuros)</td></tr>
+          <tr><td><code>silver/player_valuations</code></td><td class="num">656.301</td><td>Histórico de mercado</td></tr>
+          <tr><td><code>silver/transfers.parquet</code></td><td class="num">175.165</td><td>Transferências globais</td></tr>
+          <tr><td><code>silver/player_match_stats</code></td><td class="num">100.702</td><td>Notas e stats individuais</td></tr>
+          <tr><td><code>silver/news_articles</code></td><td class="num">24.046</td><td>Notícias PT/EN/ES</td></tr>
+          <tr><td><code>silver/match_odds.parquet</code></td><td class="num">22.907</td><td>Odds pré-jogo/fechamento</td></tr>
+          <tr class="accent-row"><td><code>gold/predictions.parquet</code></td><td class="num hi">1.967</td><td>Predições consolidadas</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Smart Soccer Hub (Foota Toota) · PDM_BIA · INF/UFG</span>
+    <span class="page-num">03 / 09</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 4: STREAMING + INFERÊNCIA ==================== -->
+<section class="slide">
+  <div class="kicker">03 · Tempo Real &amp; Enriquecimento</div>
+  <h2>Streaming (Pub/Sub + Dataflow) com Inferência em Tempo Real no Cloud Run</h2>
+
+  <div class="grid-4" style="margin-bottom: 16px;">
+    <div class="card">
+      <div class="kpi-num" style="color:var(--blue);">7.398</div>
+      <div class="kpi-label">Eventos brutos capturados em <code>stream.eventos_brutos</code></div>
+    </div>
+    <div class="card highlight">
+      <div class="kpi-num">4.830</div>
+      <div class="kpi-label">Eventos validados e enriquecidos pelo Dataflow em <code>stream.partidas</code></div>
+    </div>
+    <div class="card">
+      <div class="kpi-num" style="color:var(--teal);">4.361</div>
+      <div class="kpi-label">Predições gravadas (<code>1.689</code> live + <code>2.633</code> lote + <code>39</code> replay)</div>
+    </div>
+    <div class="card">
+      <div class="kpi-num" style="color:var(--amber);">522 / 6</div>
+      <div class="kpi-label">Quarentena: <code>522</code> eventos inválidos e só <code>6</code> falhas de inferência</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Como o Dataflow Enriquece Cada Evento <span class="badge blue">APACHE BEAM</span></div>
+      <ul class="clean">
+        <li><strong>Coletor leve (<code>streaming/producer.py</code>):</strong> roda a cada 5 min para as 9 ligas com modelo, publicando só partidas que mudaram de status, placar ou horário. Modo <code>replay</code> reproduz rodadas de <code>TEST</code> para demo.</li>
+        <li><strong>Bronze sem código:</strong> assinatura BigQuery grava toda mensagem no Pub/Sub mesmo com Dataflow desligado; assinatura pull retém mensagens por <strong>7 dias</strong>.</li>
+        <li><strong>Chamada HTTP em lote:</strong> para partidas agendadas, o Dataflow envia lotes de até 100 pedidos a <code>POST /predict/lote</code> com <strong>ID token</strong> (API privada, <code>roles/run.invoker</code>) e cabeçalho <code>X-Origem</code>.</li>
+        <li><strong>Resiliência:</strong> retry exponencial (1s, 2s, 4s) para 429/5xx/timeout; 4xx não repete. Se a inferência falhar, o evento ainda é salvo em <code>stream.partidas</code> e o motivo vai para <code>stream.predicoes_falhas</code>.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Integração Analítica Batch + Stream <span class="badge">BIGQUERY VIEWS</span></div>
+      <ul class="clean" style="margin-bottom: 12px;">
+        <li><strong><code>gold.partidas_unificadas</code>:</strong> une histórico da <code>silver.matches</code> (<code>origem='batch'</code>) ao estado mais recente do stream com os mesmos <code>team_id</code> canônicos.</li>
+        <li><strong><code>gold.partidas_atual</code>:</strong> prioriza o estado encerrado (evita regressão por cache antigo da API externa).</li>
+        <li><strong><code>gold.predicoes</code>:</strong> audita prova pré-jogo via <code>prevista_antes_do_jogo</code> (live) e <code>features_antes_do_jogo</code> (replay).</li>
+        <li><strong><code>gold.predicoes_avaliadas</code>:</strong> cruza automaticamente cada predição com o placar final real assim que o jogo termina.</li>
+      </ul>
+      <div style="background:#0c0c0c; border:1px solid #262626; border-radius:8px; padding:10px 12px; font-family:'JetBrains Mono',monospace; font-size:10.5px; color:#c8c8c6; line-height:1.5;">
+        <span style="color:#dfff03;">POST</span> /predict/lote → <span style="color:#34d399;">prediction_id</span>, prob_home/draw/away,<br>
+        model_version, predicted_at, <span style="color:#60a5fa;">features_ate</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Smart Soccer Hub (Foota Toota) · PDM_BIA · INF/UFG</span>
+    <span class="page-num">04 / 09</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 5: MLOPS & 9 MODELOS ==================== -->
+<section class="slide">
+  <div class="kicker">04 · MLOps &amp; Desempenho Preditivo</div>
+  <h2>9 Modelos Campeões no Vertex AI vs. Baselines e Teto do Mercado (TEST)</h2>
+
+  <div class="grid-2" style="grid-template-columns: 1.25fr 0.95fr; align-items: stretch;">
+    <!-- Left: Clean SVG Horizontal Bar Chart -->
+    <div class="card" style="display:flex; flex-direction:column;">
+      <div class="card-title" style="justify-content:space-between;">
+        <span>Acurácia em TEST (Held-out)</span>
+        <span style="font-size:10.5px; font-family:'JetBrains Mono',monospace; color:var(--ink-muted);">
+          <span style="color:#dfff03;">■</span> Modelo &nbsp;
+          <span style="color:#60a5fa;">│</span> Mercado &nbsp;
+          <span style="color:#666;">■</span> Mandante
+        </span>
+      </div>
+      <svg viewBox="0 0 620 350" width="100%" style="flex:1; font-family:'Inter',sans-serif;">
+        <!-- Scale: 0% to 65% => x from 125 to 575 (450px => 6.923px per %) -->
+        <!-- Grid lines: 30, 40, 50, 60% -->
+        <g stroke="#222" stroke-width="1">
+          <line x1="333" y1="12" x2="333" y2="322"/>
+          <line x1="402" y1="12" x2="402" y2="322"/>
+          <line x1="471" y1="12" x2="471" y2="322"/>
+          <line x1="540" y1="12" x2="540" y2="322"/>
+        </g>
+        <g fill="#777" font-size="10" font-family="JetBrains Mono" text-anchor="middle">
+          <text x="333" y="338">30%</text>
+          <text x="402" y="338">40%</text>
+          <text x="471" y="338">50%</text>
+          <text x="540" y="338">60%</text>
+        </g>
+        <!-- Bars: y = 20 + i*33.5 -->
+        <!-- 1. Serie A: 57.8% (400px), mkt 56.4% (390px), home 41.2% (285px) -->
+        <text x="116" y="36" fill="#f4f4f4" font-size="11.5" font-weight="600" text-anchor="end">Serie A (v1)</text>
+        <rect x="125" y="21" width="400" height="13" rx="3" fill="#dfff03"/>
+        <rect x="125" y="36" width="285" height="6" rx="2" fill="#444"/>
+        <line x1="515" y1="18" x2="515" y2="44" stroke="#60a5fa" stroke-width="2.5"/>
+        <text x="532" y="32" fill="#dfff03" font-size="11" font-weight="700" font-family="JetBrains Mono">57,8%</text>
+
+        <!-- 2. Bundesliga: 56.5% (391px), mkt 55.9% (387px), home 45.3% (314px) -->
+        <text x="116" y="70" fill="#f4f4f4" font-size="11.5" font-weight="600" text-anchor="end">Bundesliga (v1)</text>
+        <rect x="125" y="55" width="391" height="13" rx="3" fill="#dfff03"/>
+        <rect x="125" y="70" width="314" height="6" rx="2" fill="#444"/>
+        <line x1="512" y1="52" x2="512" y2="78" stroke="#60a5fa" stroke-width="2.5"/>
+        <text x="524" y="66" fill="#dfff03" font-size="11" font-weight="700" font-family="JetBrains Mono">56,5%</text>
+
+        <!-- 3. Primeira Liga: 54.7% (379px), mkt 55.9% (387px), home 40.8% (282px) -->
+        <text x="116" y="104" fill="#f4f4f4" font-size="11.5" font-weight="600" text-anchor="end">Primeira Liga (v1)</text>
+        <rect x="125" y="89" width="379" height="13" rx="3" fill="#c7e605"/>
+        <rect x="125" y="104" width="282" height="6" rx="2" fill="#444"/>
+        <line x1="512" y1="86" x2="512" y2="112" stroke="#60a5fa" stroke-width="2.5"/>
+        <text x="520" y="100" fill="#f4f4f4" font-size="11" font-weight="600" font-family="JetBrains Mono">54,7%</text>
+
+        <!-- 4. La Liga: 53.7% (372px), mkt 55.1% (381px), home 46.9% (325px) -->
+        <text x="116" y="138" fill="#f4f4f4" font-size="11.5" font-weight="600" text-anchor="end">La Liga (v1)</text>
+        <rect x="125" y="123" width="372" height="13" rx="3" fill="#c7e605"/>
+        <rect x="125" y="138" width="325" height="6" rx="2" fill="#444"/>
+        <line x1="506" y1="120" x2="506" y2="146" stroke="#60a5fa" stroke-width="2.5"/>
+        <text x="514" y="134" fill="#f4f4f4" font-size="11" font-weight="600" font-family="JetBrains Mono">53,7%</text>
+
+        <!-- 5. Brasileirao: 53.4% (370px), mkt 53.1% (368px), home 49.6% (343px) -->
+        <text x="116" y="172" fill="#f4f4f4" font-size="11.5" font-weight="600" text-anchor="end">Brasileirão (v4)</text>
+        <rect x="125" y="157" width="370" height="13" rx="3" fill="#dfff03"/>
+        <rect x="125" y="172" width="343" height="6" rx="2" fill="#444"/>
+        <line x1="493" y1="154" x2="493" y2="180" stroke="#60a5fa" stroke-width="2.5"/>
+        <text x="503" y="168" fill="#dfff03" font-size="11" font-weight="700" font-family="JetBrains Mono">53,4%</text>
+
+        <!-- 6. Ligue 1: 53.4% (370px), mkt 54.7% (379px), home 45.9% (318px) -->
+        <text x="116" y="206" fill="#f4f4f4" font-size="11.5" font-weight="600" text-anchor="end">Ligue 1 (v1)</text>
+        <rect x="125" y="191" width="370" height="13" rx="3" fill="#c7e605"/>
+        <rect x="125" y="206" width="318" height="6" rx="2" fill="#444"/>
+        <line x1="504" y1="188" x2="504" y2="214" stroke="#60a5fa" stroke-width="2.5"/>
+        <text x="512" y="202" fill="#f4f4f4" font-size="11" font-weight="600" font-family="JetBrains Mono">53,4%</text>
+
+        <!-- 7. Eredivisie: 50.6% (350px), mkt 52.5% (363px), home 41.7% (289px) -->
+        <text x="116" y="240" fill="#f4f4f4" font-size="11.5" font-weight="600" text-anchor="end">Eredivisie (v1)</text>
+        <rect x="125" y="225" width="350" height="13" rx="3" fill="#a7c701"/>
+        <rect x="125" y="240" width="289" height="6" rx="2" fill="#444"/>
+        <line x1="488" y1="222" x2="488" y2="248" stroke="#60a5fa" stroke-width="2.5"/>
+        <text x="496" y="236" fill="#f4f4f4" font-size="11" font-weight="600" font-family="JetBrains Mono">50,6%</text>
+
+        <!-- 8. Premier League: 48.0% (332px), mkt 48.2% (334px), home 42.3% (293px) -->
+        <text x="116" y="274" fill="#f4f4f4" font-size="11.5" font-weight="600" text-anchor="end">Premier League (v3)</text>
+        <rect x="125" y="259" width="332" height="13" rx="3" fill="#a7c701"/>
+        <rect x="125" y="274" width="293" height="6" rx="2" fill="#444"/>
+        <line x1="459" y1="256" x2="459" y2="282" stroke="#60a5fa" stroke-width="2.5"/>
+        <text x="468" y="270" fill="#f4f4f4" font-size="11" font-weight="600" font-family="JetBrains Mono">48,0%</text>
+
+        <!-- 9. Championship: 46.8% (324px), mkt 46.8% (324px), home 42.4% (294px) -->
+        <text x="116" y="308" fill="#f4f4f4" font-size="11.5" font-weight="600" text-anchor="end">Championship (v1)</text>
+        <rect x="125" y="293" width="324" height="13" rx="3" fill="#a7c701"/>
+        <rect x="125" y="308" width="294" height="6" rx="2" fill="#444"/>
+        <line x1="449" y1="290" x2="449" y2="316" stroke="#60a5fa" stroke-width="2.5"/>
+        <text x="458" y="304" fill="#f4f4f4" font-size="11" font-weight="600" font-family="JetBrains Mono">46,8%</text>
+      </svg>
+    </div>
+
+    <!-- Right: MLOps Architecture & Quality Gate -->
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <div class="card">
+        <div class="card-title">Modelo Composto + Hot-Reload <span class="badge teal">VERTEX AI</span></div>
+        <ul class="clean">
+          <li><strong><code>api.Composto</code>:</strong> usa o ramo <code>elo+descanso+odds</code> quando há odds (2–4 dias antes do jogo) e o ramo <code>elo+descanso</code> semanas antes.</li>
+          <li><strong>Zero downtime na troca:</strong> cada versão salva <code>model.joblib</code> + <code>features.json</code> no Registry com alias <code>campeao</code>; a API recarrega a cada 10 min sem redeploy.</li>
+          <li><strong>Retreino semanal (<code>treino_semanal</code>):</strong> roda toda segunda às 10h UTC no Cloud Run Job <code>foota-toota-treino</code> e registra cada run no <strong>Vertex AI Experiments</strong>.</li>
+        </ul>
+      </div>
+
+      <div class="card highlight" style="flex:1;">
+        <div class="card-title">Quality Gate em Produção (30/11/2026) <span class="badge">AUDITORIA REAL</span></div>
+        <p style="font-size:12.5px; color:var(--ink-soft); line-height:1.45; margin-bottom:10px;">
+          Uma versão nova só vira <code>campeao</code> se superar em <code>TEST</code>:
+          <strong>(1)</strong> sempre mandante, <strong>(2)</strong> frequências do treino e
+          <strong>(3)</strong> o campeão atual com e sem odds.
+        </p>
+        <ul class="clean">
+          <li><strong style="color:var(--teal);">Aprovado — Brasileirão v4:</strong> log loss sem odds caiu de <code>1,011 → 1,004</code>, mantendo empate com o mercado com odds (<code>0,977</code>).</li>
+          <li><strong style="color:var(--danger);">Reprovado — Premier League:</strong> candidato ficou <code>0,0002</code> pior que a v3 em log loss; mantida a v3 em produção automaticamente.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Smart Soccer Hub (Foota Toota) · PDM_BIA · INF/UFG</span>
+    <span class="page-num">05 / 09</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 6: ORQUESTRAÇÃO AIRFLOW ==================== -->
+<section class="slide">
+  <div class="kicker">05 · Orquestração &amp; Automação</div>
+  <h2>Apache Airflow 3 em Produção: 9 DAGs Orquestrando Todo o Ciclo de Vida</h2>
+
+  <div class="card" style="margin-bottom: 14px; padding: 12px 16px;">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:20%;">DAG</th>
+          <th style="width:15%;">Agendamento</th>
+          <th style="width:45%;">Responsabilidade Operacional</th>
+          <th style="width:20%;">Tipo / Controle</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong><code>coleta_ao_vivo</code></strong></td><td>a cada 5 min</td><td>Executa <code>foota-toota-coletor</code> (9 ligas) → Pub/Sub <code>eventos</code></td><td><span class="badge blue">Streaming</span></td></tr>
+        <tr class="accent-row"><td><strong><code>streaming_janela</code></strong></td><td>a cada 15 min</td><td>Liga Dataflow 1h antes dos jogos e drena 3h depois (economia de custo)</td><td><span class="badge">FinOps + Auto</span></td></tr>
+        <tr><td><strong><code>batch_diario</code></strong></td><td>09:00 UTC</td><td>Repredição + Medallion completo + bucket; aguarda <code>/api/futebol/versao</code></td><td><span class="badge teal">Batch + Sync</span></td></tr>
+        <tr><td><strong><code>stats_diario</code></strong></td><td>07:00 UTC</td><td>Stats de times/jogadores (Big Balls + FDOrg + FPL) → Silver/Gold</td><td><span class="badge teal">Batch</span></td></tr>
+        <tr><td><strong><code>coleta_noticias</code></strong></td><td>06:00 UTC</td><td>Feeds RSS (Trivela, BBC Sport, Sky Sports) → Bronze</td><td><span class="badge teal">Batch</span></td></tr>
+        <tr><td><strong><code>treino_semanal</code></strong></td><td>Seg 10:00 UTC</td><td>Retreino das 9 ligas com promoção condicional no Vertex AI</td><td><span class="badge amber">MLOps</span></td></tr>
+        <tr class="accent-row"><td><strong><code>saude</code></strong></td><td>a cada 15 min</td><td>Checa API <code>/health</code>, Jobs, Dataflow, atraso &gt;10m e bucket &gt;36h</td><td><span class="badge">Monitoramento</span></td></tr>
+        <tr><td><strong><code>disparar_eventos</code></strong></td><td>Manual</td><td>Replay controlado de rodadas (bloqueia temporadas de TRAIN/EVAL)</td><td><span class="badge blue">Demo</span></td></tr>
+        <tr><td><strong><code>dataflow_liga_desliga</code></strong></td><td>Manual</td><td>Sobe Flex Template + aquece API (<code>min-instances=1</code>) ou drena</td><td><span class="badge">Operação</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid-3">
+    <div class="card" style="padding:12px 15px;">
+      <div class="card-title" style="font-size:13px; margin-bottom:4px;">Infraestrutura Segura</div>
+      <p style="font-size:12px; color:var(--ink-soft); line-height:1.4;">Airflow 3.3.2 em VM <code>e2-standard-2</code> com <code>LocalExecutor</code>, acesso via túnel SSH/IAP e Service Account dedicada (sem chaves pessoais).</p>
+    </div>
+    <div class="card" style="padding:12px 15px;">
+      <div class="card-title" style="font-size:13px; margin-bottom:4px;">Alertas Automáticos</div>
+      <p style="font-size:12px; color:var(--ink-soft); line-height:1.4;">Toda falha de task grava <code>ERROR</code> no log <code>foota-toota-alertas</code> (Cloud Logging) → política do Cloud Monitoring envia e-mail ao time.</p>
+    </div>
+    <div class="card" style="padding:12px 15px;">
+      <div class="card-title" style="font-size:13px; margin-bottom:4px;">Regras Testáveis em Python Puro</div>
+      <p style="font-size:12px; color:var(--ink-soft); line-height:1.4;">Lógica de janela, saúde e validação de replay fica em <code>orquestracao/dags/foota/</code> — testada sem Airflow + validação na imagem Docker na CI.</p>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Smart Soccer Hub (Foota Toota) · PDM_BIA · INF/UFG</span>
+    <span class="page-num">06 / 09</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 7: DECISÕES DE PROJETO & OBSERVABILIDADE ==================== -->
+<section class="slide">
+  <div class="kicker">06 · Engenharia &amp; Observabilidade</div>
+  <h2>Decisões de Projeto, FinOps, Observabilidade e CI/CD</h2>
+
+  <div class="grid-3" style="margin-bottom: 16px;">
+    <div class="card">
+      <div class="card-title">Particionamento &amp; Clusterização</div>
+      <p style="font-size:12.5px; color:var(--ink-soft); line-height:1.45;">
+        Tabelas de stream particionadas por dia e clusterizadas por <code>(league_id, match_id)</code>;
+        <code>silver.matches</code> particionada por data do jogo — consultas leem poucos blocos.
+      </p>
+    </div>
+    <div class="card">
+      <div class="card-title">Quarentena &amp; Idempotência</div>
+      <p style="font-size:12.5px; color:var(--ink-soft); line-height:1.45;">
+        Eventos inválidos vão para <code>partidas_rejeitadas</code> com o motivo em vez de serem descartados.
+        <code>event_id</code> e <code>prediction_id</code> determinístico evitam duplicação no Pub/Sub.
+      </p>
+    </div>
+    <div class="card highlight">
+      <div class="card-title">Serverless &amp; FinOps</div>
+      <p style="font-size:12.5px; color:var(--ink-soft); line-height:1.45;">
+        Coletores são Cloud Run Jobs sob demanda, API escala a zero (<code>min-instances=0</code>) e o
+        <code>streaming_janela</code> só liga o Dataflow durante janelas de jogo, drenando sem perder eventos.
+      </p>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Observabilidade de ML em Produção <span class="badge teal">CLOUD MONITORING</span></div>
+      <ul class="clean">
+        <li><strong>Log estruturado por predição:</strong> toda chamada gera JSON no Cloud Logging com <code>liga</code>, <code>match_id</code>, <code>prediction_id</code>, <code>model_version</code>, probabilidades, <code>origem</code> e conta chamadora.</li>
+        <li><strong>Métricas customizadas:</strong> <code>foota_predicoes</code> (por liga, versão e origem) e <code>foota_predicoes_falhas</code> (por motivo) criadas via <code>orquestracao/observabilidade.sh</code>.</li>
+        <li><strong>Painel dedicado:</strong> <em>foota-toota: pipeline e modelo</em> reúne predições, latência da API, fila do Dataflow, execuções dos Jobs e stream de logs em tempo real.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-title">CI/CD sem Segredos no GitHub <span class="badge">229 TESTES</span></div>
+      <ul class="clean">
+        <li><strong>CI em todo push/PR (<code>ci.yml</code>):</strong> <code>ruff check/format</code>, <code>ty</code> typecheck, <strong>229 testes unitários</strong> (<code>pytest</code>), <code>shellcheck</code>, validação dos DAGs no Airflow e build de <strong>6 imagens Docker</strong>.</li>
+        <li><strong>CD seletivo na <code>main</code> (<code>deploy.yml</code>):</strong> publica no Cloud Run apenas os serviços alterados no diff (batch, stats, treino, modelo-api, coletor).</li>
+        <li><strong>Workload Identity Federation (OIDC):</strong> autenticação GitHub → GCP sem nenhuma chave de Service Account armazenada no repositório.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Smart Soccer Hub (Foota Toota) · PDM_BIA · INF/UFG</span>
+    <span class="page-num">07 / 09</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 8: PLATAFORMA SMART SOCCER HUB ==================== -->
+<section class="slide">
+  <div class="kicker">07 · Produto Final Unificado</div>
+  <h2>Plataforma Smart Soccer Hub (<code>plataforma/</code>) — Dados + Chat com IA</h2>
+
+  <div class="grid-2" style="align-items:stretch;">
+    <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+      <div>
+        <div class="card-title">Arquitetura da Plataforma Web <span class="badge">CLOUD RUN</span></div>
+        <ul class="clean">
+          <li><strong>Frontend (<code>apps/web</code>):</strong> Next.js + TanStack Query + <code>assistant-ui</code> (AG-UI) com cliente TypeScript gerado automaticamente do OpenAPI da API e design system próprio (<code>DESIGN.md</code>).</li>
+          <li><strong>Backend (<code>apps/api</code>):</strong> FastAPI + Postgres (login Google OIDC, conversas, time do coração) + sincronização automática dos Parquets do bucket público a cada 30 min via <code>_manifest.json</code>.</li>
+          <li><strong>Agente de IA (<code>apps/agents</code> + <code>apps/mcp</code>):</strong> LangGraph com <strong>Claude</strong> (fallback automático para OpenAI) consultando os dados reais de partidas, classificações e predições exclusivamente via <strong>servidor MCP</strong>.</li>
+          <li><strong>Observabilidade da aplicação:</strong> OpenTelemetry, Grafana e <strong>Langfuse</strong> para rastreamento de traces e avaliações do agente.</li>
+        </ul>
+      </div>
+      <div style="margin-top:12px; padding-top:10px; border-top:1px solid #242424; font-size:12px; color:var(--ink-muted);">
+        Código unificado em <code>plataforma/</code> no mesmo repositório GitHub da entrega.
+      </div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <div class="card highlight" style="flex:1;">
+        <div class="card-title">Contrato Desacoplado Dados ↔ Plataforma</div>
+        <ul class="clean">
+          <li><strong>Troca atômica sem redeploy:</strong> o <code>batch_diario</code> atualiza o bucket público e o Airflow verifica <code>GET /api/futebol/versao</code> até a plataforma confirmar a nova carga.</li>
+          <li><strong>Fallback seguro:</strong> se o bucket estiver indisponível no startup, a API sobe com amostra congelada (<code>amostra/</code>) e sinaliza o estado.</li>
+          <li><strong>Catálogo dinâmico:</strong> <code>gold/league_catalog.parquet</code> permite à plataforma descobrir novas ligas e modelos sem alterar código.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Experiência do Usuário Final</div>
+        <div class="pill-row">
+          <span class="badge">12 Ligas Atualizadas</span>
+          <span class="badge teal">Classificação Oficial</span>
+          <span class="badge blue">Predições com Selo Pré-Jogo</span>
+          <span class="badge amber">Notícias PT/EN/ES</span>
+          <span class="badge">Chat IA via MCP</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Smart Soccer Hub (Foota Toota) · PDM_BIA · INF/UFG</span>
+    <span class="page-num">08 / 09</span>
+  </div>
+</section>
+
+<!-- ==================== SLIDE 9: CONCLUSÃO & LINKS ==================== -->
+<section class="slide">
+  <div class="kicker">08 · Resultados &amp; Encerramento</div>
+  <h2>Síntese da Solução em Produção e Links para Avaliação</h2>
+
+  <div class="grid-3" style="margin-bottom: 18px;">
+    <div class="card highlight">
+      <div class="card-title"><span class="badge">DADOS</span> Batch + Streaming</div>
+      <ul class="clean">
+        <li><strong>29.741 partidas</strong> (12 ligas) em Medallion com <strong>37 regras bloqueantes</strong> e zero vazamento temporal.</li>
+        <li><strong>7.398 eventos</strong> via Pub/Sub e <strong>4.830 enriquecidos</strong> pelo Dataflow em tempo real.</li>
+        <li><strong>4.361 predições</strong> gravadas com auditoria pré-jogo em <code>gold.predicoes_avaliadas</code>.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="badge amber">MLOPS</span> Modelos &amp; Orquestração</div>
+      <ul class="clean">
+        <li><strong>9 modelos campeões</strong> compostos (com/sem odds) no Vertex AI, empatando/encostando no teto do mercado (até <strong>57,8%</strong> na Serie A).</li>
+        <li><strong>9 DAGs</strong> no Airflow 3 com <code>streaming_janela</code> (FinOps), monitoramento <code>saude</code> e alertas por e-mail.</li>
+        <li>CI/CD sem segredos (WIF) + <strong>229 testes</strong>.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="badge teal">PRODUTO</span> Smart Soccer Hub</div>
+      <ul class="clean">
+        <li>Plataforma completa em produção no Cloud Run (Next.js + FastAPI + Postgres).</li>
+        <li>Agente <strong>LangGraph + Claude</strong> consultando dados reais via <strong>servidor MCP</strong>.</li>
+        <li>Sincronização atômica via <code>_manifest.json</code> e observabilidade completa (Cloud Monitoring + OTel + Langfuse).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card" style="padding: 18px 22px; background: linear-gradient(90deg, #161a07 0%, #131313 55%); border-color: var(--accent-line);">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:20px;">
+      <div>
+        <div class="kicker" style="margin-bottom:4px;">Links para Avaliação · Obrigado!</div>
+        <div style="font-size:18px; font-weight:700; color:var(--ink); margin-bottom:8px;">
+          Smart Soccer Hub (Foota Toota) — Raphael · André · Wagner
+        </div>
+        <div style="display:flex; flex-direction:column; gap:5px; font-family:'JetBrains Mono',monospace; font-size:12px;">
+          <div><strong style="color:var(--ink-muted);">GitHub:</strong> <a href="https://github.com/phael-exe/smart-soccer-hub">https://github.com/phael-exe/smart-soccer-hub</a></div>
+          <div><strong style="color:var(--ink-muted);">Plataforma:</strong> <a href="https://soccer-hub-web-259292887756.us-central1.run.app">https://soccer-hub-web-259292887756.us-central1.run.app</a></div>
+          <div><strong style="color:var(--ink-muted);">Manifesto:</strong> <a href="https://storage.googleapis.com/foota-toota-505511/_manifest.json">https://storage.googleapis.com/foota-toota-505511/_manifest.json</a></div>
+        </div>
+      </div>
+      <div style="text-align:right; min-width:190px;">
+        <div class="kpi-num" style="font-size:38px;">100%</div>
+        <div class="kpi-label" style="font-size:12px;">Rodando em produção no GCP<br>Batch · Streaming · ML · Airflow · Web</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>Smart Soccer Hub (Foota Toota) · PDM_BIA · INF/UFG</span>
+    <span class="page-num">09 / 09</span>
+  </div>
+</section>
+
+</body>
+</html>
