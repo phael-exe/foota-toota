@@ -47,7 +47,7 @@ jobs:
 
       # O shellcheck já vem na imagem do runner
       - name: shellcheck
-        run: git ls-files -z '*.sh' | xargs -0 shellcheck -S warning
+        run: git ls-files -z '*.sh' ':!plataforma/**' | xargs -0 shellcheck -S warning
 
   dags:
     name: DAGs no Airflow
@@ -68,6 +68,8 @@ jobs:
       matrix:
         include:
           - nome: batch
+          - nome: stats
+          - nome: treino
           - nome: modelo-api
             contexto: modelo
           - nome: coletor
@@ -80,9 +82,9 @@ jobs:
       # As imagens que o CD publica precisam construir; nada vai para o registro aqui
       - name: Build
         run: |
-          if [ "${{ matrix.nome }}" = "batch" ]; then
+          if [ -x "${{ matrix.nome }}/contexto.sh" ]; then
             contexto="$(mktemp -d)"
-            batch/contexto.sh "$contexto"
+            "${{ matrix.nome }}/contexto.sh" "$contexto"
           else
             contexto="${{ matrix.contexto }}"
           fi

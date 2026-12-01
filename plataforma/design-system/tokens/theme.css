@@ -1,0 +1,171 @@
+/* Gerado de DESIGN.md por scripts/gerar-tokens.mjs. Não edite: mude o DESIGN.md e rode `pnpm generate`. */
+
+/* Ponte entre os tokens e o Tailwind v4. Cores com @theme inline: o utilitário aponta para a
+   variável --ds-* do escopo em que é usado, e o tema troca por subárvore (data-theme). */
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* As escalas padrão de cor, texto, raio, sombra e fonte saem: bg-red-500, text-sm, rounded-3xl e
+   shadow-md não geram CSS, e só os nomes do sistema existem. O ESLint aponta quem usar um deles. */
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --font-*: initial;
+}
+
+@theme inline {
+  /* Tokens do sistema: bg-canvas, text-ink-muted, border-line, bg-accent... */
+  --color-canvas: var(--ds-canvas);
+  --color-surface-sunken: var(--ds-surface-sunken);
+  --color-surface: var(--ds-surface);
+  --color-surface-2: var(--ds-surface-2);
+  --color-surface-raised: var(--ds-surface-raised);
+  --color-line: var(--ds-line);
+  --color-line-strong: var(--ds-line-strong);
+  --color-ink: var(--ds-ink);
+  --color-ink-soft: var(--ds-ink-soft);
+  --color-ink-muted: var(--ds-ink-muted);
+  --color-ink-faint: var(--ds-ink-faint);
+  --color-accent: var(--ds-accent);
+  --color-accent-hover: var(--ds-accent-hover);
+  --color-accent-700: var(--ds-accent-700);
+  --color-accent-900: var(--ds-accent-900);
+  --color-accent-edge: var(--ds-accent-edge);
+  --color-accent-ink: var(--ds-accent-ink);
+  --color-accent-wash: var(--ds-accent-wash);
+  --color-accent-soft: var(--ds-accent-soft);
+  --color-accent-line: var(--ds-accent-line);
+  --color-accent-line-strong: var(--ds-accent-line-strong);
+  --color-on-accent: var(--ds-on-accent);
+  --color-on-ink: var(--ds-on-ink);
+  --color-on-team: var(--ds-on-team);
+  --color-on-team-dark: var(--ds-on-team-dark);
+  --color-danger: var(--ds-danger);
+  --color-danger-ink: var(--ds-danger-ink);
+  --color-on-danger: var(--ds-on-danger);
+  --color-danger-wash: var(--ds-danger-wash);
+  --color-danger-line: var(--ds-danger-line);
+  --color-focus-ring: var(--ds-focus-ring);
+
+  /* Raios do sistema: rounded-sm, rounded-lg, rounded-pill... */
+  --radius-xs: var(--ds-radius-xs);
+  --radius-sm: var(--ds-radius-sm);
+  --radius-md: var(--ds-radius-md);
+  --radius-lg: var(--ds-radius-lg);
+  --radius-xl: var(--ds-radius-xl);
+  --radius-2xl: var(--ds-radius-2xl);
+  --radius-pill: var(--ds-radius-pill);
+
+  /* Estilos de texto: text-display-xl, text-title, text-body-sm... */
+  --text-display-xl: var(--ds-text-display-xl);
+  --text-display-xl--line-height: var(--ds-text-display-xl-line-height);
+  --text-display-xl--font-weight: var(--ds-text-display-xl-weight);
+  --text-display-xl--letter-spacing: var(--ds-text-display-xl-tracking);
+  --text-display: var(--ds-text-display);
+  --text-display--line-height: var(--ds-text-display-line-height);
+  --text-display--font-weight: var(--ds-text-display-weight);
+  --text-display--letter-spacing: var(--ds-text-display-tracking);
+  --text-title-xl: var(--ds-text-title-xl);
+  --text-title-xl--line-height: var(--ds-text-title-xl-line-height);
+  --text-title-xl--font-weight: var(--ds-text-title-xl-weight);
+  --text-title-xl--letter-spacing: var(--ds-text-title-xl-tracking);
+  --text-title-lg: var(--ds-text-title-lg);
+  --text-title-lg--line-height: var(--ds-text-title-lg-line-height);
+  --text-title-lg--font-weight: var(--ds-text-title-lg-weight);
+  --text-title-lg--letter-spacing: var(--ds-text-title-lg-tracking);
+  --text-title: var(--ds-text-title);
+  --text-title--line-height: var(--ds-text-title-line-height);
+  --text-title--font-weight: var(--ds-text-title-weight);
+  --text-title--letter-spacing: var(--ds-text-title-tracking);
+  --text-title-sm: var(--ds-text-title-sm);
+  --text-title-sm--line-height: var(--ds-text-title-sm-line-height);
+  --text-title-sm--font-weight: var(--ds-text-title-sm-weight);
+  --text-title-sm--letter-spacing: var(--ds-text-title-sm-tracking);
+  --text-eyebrow: var(--ds-text-eyebrow);
+  --text-eyebrow--line-height: var(--ds-text-eyebrow-line-height);
+  --text-eyebrow--font-weight: var(--ds-text-eyebrow-weight);
+  --text-eyebrow--letter-spacing: var(--ds-text-eyebrow-tracking);
+  --text-kicker: var(--ds-text-kicker);
+  --text-kicker--line-height: var(--ds-text-kicker-line-height);
+  --text-kicker--font-weight: var(--ds-text-kicker-weight);
+  --text-kicker--letter-spacing: var(--ds-text-kicker-tracking);
+  --text-label: var(--ds-text-label);
+  --text-label--line-height: var(--ds-text-label-line-height);
+  --text-label--font-weight: var(--ds-text-label-weight);
+  --text-label--letter-spacing: var(--ds-text-label-tracking);
+  --text-tag: var(--ds-text-tag);
+  --text-tag--line-height: var(--ds-text-tag-line-height);
+  --text-tag--font-weight: var(--ds-text-tag-weight);
+  --text-tag--letter-spacing: var(--ds-text-tag-tracking);
+  --text-index: var(--ds-text-index);
+  --text-index--line-height: var(--ds-text-index-line-height);
+  --text-index--font-weight: var(--ds-text-index-weight);
+  --text-index--letter-spacing: var(--ds-text-index-tracking);
+  --text-quote: var(--ds-text-quote);
+  --text-quote--line-height: var(--ds-text-quote-line-height);
+  --text-quote--font-weight: var(--ds-text-quote-weight);
+  --text-quote--letter-spacing: var(--ds-text-quote-tracking);
+  --text-statement: var(--ds-text-statement);
+  --text-statement--line-height: var(--ds-text-statement-line-height);
+  --text-statement--font-weight: var(--ds-text-statement-weight);
+  --text-statement--letter-spacing: var(--ds-text-statement-tracking);
+  --text-body-lg: var(--ds-text-body-lg);
+  --text-body-lg--line-height: var(--ds-text-body-lg-line-height);
+  --text-body-lg--font-weight: var(--ds-text-body-lg-weight);
+  --text-body: var(--ds-text-body);
+  --text-body--line-height: var(--ds-text-body-line-height);
+  --text-body--font-weight: var(--ds-text-body-weight);
+  --text-body-sm: var(--ds-text-body-sm);
+  --text-body-sm--line-height: var(--ds-text-body-sm-line-height);
+  --text-body-sm--font-weight: var(--ds-text-body-sm-weight);
+  --text-caption: var(--ds-text-caption);
+  --text-caption--line-height: var(--ds-text-caption-line-height);
+  --text-caption--font-weight: var(--ds-text-caption-weight);
+  --text-button: var(--ds-text-button);
+  --text-button--line-height: var(--ds-text-button-line-height);
+  --text-button--font-weight: var(--ds-text-button-weight);
+  --text-button-sm: var(--ds-text-button-sm);
+  --text-button-sm--line-height: var(--ds-text-button-sm-line-height);
+  --text-button-sm--font-weight: var(--ds-text-button-sm-weight);
+  --text-button-lg: var(--ds-text-button-lg);
+  --text-button-lg--line-height: var(--ds-text-button-lg-line-height);
+  --text-button-lg--font-weight: var(--ds-text-button-lg-weight);
+  --text-micro: var(--ds-text-micro);
+  --text-micro--line-height: var(--ds-text-micro-line-height);
+  --text-micro--font-weight: var(--ds-text-micro-weight);
+  --text-number-xl: var(--ds-text-number-xl);
+  --text-number-xl--line-height: var(--ds-text-number-xl-line-height);
+  --text-number-xl--font-weight: var(--ds-text-number-xl-weight);
+  --text-number-xl--letter-spacing: var(--ds-text-number-xl-tracking);
+  --text-number-lg: var(--ds-text-number-lg);
+  --text-number-lg--line-height: var(--ds-text-number-lg-line-height);
+  --text-number-lg--font-weight: var(--ds-text-number-lg-weight);
+  --text-number-lg--letter-spacing: var(--ds-text-number-lg-tracking);
+  --text-number: var(--ds-text-number);
+  --text-number--line-height: var(--ds-text-number-line-height);
+  --text-number--font-weight: var(--ds-text-number-weight);
+  --text-number--letter-spacing: var(--ds-text-number-tracking);
+  --text-score: var(--ds-text-score);
+  --text-score--line-height: var(--ds-text-score-line-height);
+  --text-score--font-weight: var(--ds-text-score-weight);
+  --text-score--letter-spacing: var(--ds-text-score-tracking);
+
+  /* A fonte vem do next/font (variável --font-jakarta, definida no layout do web). */
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--ds-line);
+    outline-color: color-mix(in srgb, var(--ds-focus-ring) 50%, transparent);
+  }
+  body {
+    background-color: var(--ds-canvas);
+    color: var(--ds-ink);
+  }
+}

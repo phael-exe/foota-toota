@@ -21,7 +21,10 @@ FIM
     echo "criado $aqui/.env"
 fi
 
-mkdir -p "$aqui/senhas"
+if [ ! -d "$aqui/senhas" ]; then
+    mkdir -p "$aqui/senhas"
+    chmod 755 "$aqui/senhas"
+fi
 if [ ! -f "$aqui/senhas/senhas.json" ]; then
     printf '{"admin": "%s"}\n' "$(aleatorio)" > "$aqui/senhas/senhas.json"
     chmod 644 "$aqui/senhas/senhas.json"

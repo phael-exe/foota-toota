@@ -8,6 +8,9 @@ presa à primeira. Roda no começo de scripts/atualizar_partidas.sh, quando a
 API já carregou a gold da exportação anterior, e a exportação do fim leva as
 predições novas (gold.predicoes junta stream.predicoes_lote).
 
+As ligas são as que têm campeão no /health da API: uma liga nova entra aqui
+quando o treino promove o primeiro modelo dela, sem lista para manter.
+
   python3 scripts/repredizer.py            # próximos 7 dias
   python3 scripts/repredizer.py --dias 3
 
@@ -29,8 +32,9 @@ from pathlib import Path
 
 
 RAIZ = Path(__file__).resolve().parent.parent
-LIGAS = ("brasileirao_serie_a", "epl")
 LOTE_MAXIMO = 100
+# Vai no X-Origem: o log de cada predição na API diz quem a pediu
+ORIGEM = "repredicao_diaria"
 TABELA = "stream.predicoes_lote"
 # Na ordem da tabela (sql/10_stream/09a_create_table_predicoes_lote.sql)
 COLUNAS = (
@@ -50,8 +54,17 @@ COLUNAS = (
 )
 
 
-def consulta(projeto: str, dias: int) -> str:
-    ligas = ", ".join(f"'{liga}'" for liga in LIGAS)
+def ligas_com_campeao(saude: dict) -> list[str]:
+    """As ligas do /health da API com versão campeã e features carregadas."""
+    return [
+        liga
+        for liga, estado in saude.get("ligas", {}).items()
+        if estado.get("versao") and estado.get("partidas")
+    ]
+
+
+def consulta(projeto: str, dias: int, ligas: list[str]) -> str:
+    lista = ", ".join(f"'{liga}'" for liga in ligas)
     return f"""
         SELECT
             match_id,
@@ -59,11 +72,15 @@ def consulta(projeto: str, dias: int) -> str:
             FORMAT_TIMESTAMP('%F %T', kickoff_utc) AS kickoff_utc
         FROM `{projeto}.gold.match_features`
         WHERE status = 'scheduled'
-          AND league_id IN ({ligas})
+          AND league_id IN ({lista})
           AND kickoff_utc BETWEEN CURRENT_TIMESTAMP()
               AND TIMESTAMP_ADD(CURRENT_TIMESTAMP(), INTERVAL {int(dias)} DAY)
         ORDER BY kickoff_utc
     """
+
+
+def cabecalhos(token_api: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token_api}", "X-Origem": ORIGEM}
 
 
 def lotes(jogos: list[dict], tamanho: int = LOTE_MAXIMO) -> list[list[dict]]:
@@ -156,24 +173,32 @@ def main(argv: list[str] | None = None) -> int:
     projeto = env.get("GCP_PROJECT_ID")
     if not projeto:
         parser.error("GCP_PROJECT_ID ausente")
-    saida_bq = rodar(
-        "bq",
-        f"--project_id={projeto}",
-        "query",
-        "--use_legacy_sql=false",
-        "--format=json",
-        "--max_rows=10000",
-        consulta(projeto, args.dias),
-    )
-    jogos = {j["match_id"]: j for j in json.loads(saida_bq or "[]")}
-    if not jogos:
-        print(f"nenhum jogo agendado nos próximos {args.dias} dias")
-        return 0
-
     url = url_api(env, projeto)
-    cabecalho = {"Authorization": f"Bearer {token(url)}"}
+    cabecalho = cabecalhos(token(url))
     resultados = []
     with httpx.Client(timeout=120.0) as cliente:
+        # o primeiro pedido pode pegar o cold start da API
+        saude = cliente.get(f"{url}/health", headers=cabecalho)
+        saude.raise_for_status()
+        ligas = ligas_com_campeao(saude.json())
+        if not ligas:
+            print("nenhuma liga com campeão na API")
+            return 0
+        print(f"ligas com campeão: {', '.join(ligas)}")
+        saida_bq = rodar(
+            "bq",
+            f"--project_id={projeto}",
+            "query",
+            "--use_legacy_sql=false",
+            "--format=json",
+            "--max_rows=10000",
+            consulta(projeto, args.dias, ligas),
+        )
+        jogos = {j["match_id"]: j for j in json.loads(saida_bq or "[]")}
+        if not jogos:
+            print(f"nenhum jogo agendado nos próximos {args.dias} dias")
+            return 0
+
         for lote in lotes(list(jogos.values())):
             resposta = cliente.post(
                 f"{url}/predict/lote", json={"pedidos": lote}, headers=cabecalho

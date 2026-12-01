@@ -1,0 +1,18 @@
+{
+  "name": "@soccer-hub/agents",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "dotenv --no-expand -e ../../.env -e ../../env/${APP_ENV:-local}.env -- uv run --locked --package soccer-hub-agents python -m soccer_hub_agents --reload",
+    "start": "dotenv --no-expand -e ../../.env -e ../../env/${APP_ENV:-local}.env -- uv run --locked --package soccer-hub-agents python -m soccer_hub_agents",
+    "lint": "uv run --locked ruff check . && uv run --locked ruff format --check .",
+    "typecheck": "uv run --locked --package soccer-hub-agents pyright",
+    "test": "uv run --locked --package soccer-hub-agents pytest",
+    "eval": "dotenv --no-expand -e ../../.env -e ../../env/${APP_ENV:-local}.env -- uv run --locked --package soccer-hub-agents python evals/rodar.py",
+    "eval:filtro": "dotenv --no-expand -e ../../.env -e ../../env/${APP_ENV:-local}.env -- uv run --locked --package soccer-hub-agents python evals/filtro.py"
+  },
+  "devDependencies": {
+    "dotenv-cli": "11.0.0",
+    "pyright": "1.1.414"
+  }
+}

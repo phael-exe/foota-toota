@@ -2,6 +2,8 @@ name: Deploy
 
 # Publica no GCP o que mudou, depois que o CI passou num push para a main (o merge de um PR):
 #   batch/, scripts/ ou sql/ -> Cloud Run Job foota-toota-batch (batch/deploy_job.sh)
+#   stats/, scripts/ ou sql/ -> Cloud Run Job foota-toota-stats-job (stats/deploy_job.sh)
+#   modelo/ ou treino/       -> Cloud Run Job foota-toota-treino (treino/deploy_job.sh)
 #   modelo/                  -> Cloud Run modelo-api (modelo/deploy_api.sh, só imagem e revisão)
 #   streaming/               -> Cloud Run Job foota-toota-coletor (streaming/deploy_coletor.sh)
 # Ou à mão (Actions > Deploy > Run workflow), escolhendo o alvo.
@@ -11,7 +13,7 @@ name: Deploy
 # só os papéis de publicar; a infraestrutura (APIs, contas, IAM) segue nos infra.sh, à mão.
 #
 # Variáveis do repositório: GCP_WIF_PROVIDER, GCP_DEPLOY_SA, GCP_PROJECT_ID, GCS_BUCKET. Nenhum
-# segredo: a chave do Football-Data.org fica só nos Jobs do Cloud Run, e o deploy a mantém.
+# segredo: as chaves das APIs ficam só nos Jobs do Cloud Run, e o deploy as mantém.
 on:
   workflow_run:
     workflows: [CI]
@@ -22,7 +24,7 @@ on:
       alvo:
         description: O que publicar
         type: choice
-        options: [tudo, batch, modelo-api, coletor]
+        options: [tudo, batch, stats, treino, modelo-api, coletor]
         default: tudo
 
 permissions:
@@ -49,6 +51,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       batch: ${{ steps.alvos.outputs.batch }}
+      stats: ${{ steps.alvos.outputs.stats }}
+      treino: ${{ steps.alvos.outputs.treino }}
       modelo: ${{ steps.alvos.outputs.modelo }}
       coletor: ${{ steps.alvos.outputs.coletor }}
     steps:
@@ -72,7 +76,7 @@ jobs:
               grep -qE "$2" <<< "$mudados"
             fi
           }
-          for par in "batch|^(batch|scripts|sql)/" "modelo|^modelo/" "coletor|^streaming/"; do
+          for par in "batch|^(batch|scripts|sql)/" "stats|^(stats|scripts|sql)/" "treino|^(modelo|treino)/" "modelo|^modelo/" "coletor|^streaming/"; do
             nome="${par%%|*}"
             padrao="${par#*|}"
             [ "$nome" = modelo ] && chave=modelo-api || chave="$nome"
@@ -96,6 +100,40 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
       - name: batch/deploy_job.sh
         run: batch/deploy_job.sh
+
+  stats:
+    name: Job de estatísticas
+    needs: alvos
+    if: needs.alvos.outputs.stats == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.REF }}
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: stats/deploy_job.sh
+        run: stats/deploy_job.sh
+
+  treino:
+    name: Job de retreino
+    needs: alvos
+    if: needs.alvos.outputs.treino == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.REF }}
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: treino/deploy_job.sh
+        run: treino/deploy_job.sh
 
   modelo-api:
     name: API do modelo

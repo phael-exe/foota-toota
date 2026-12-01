@@ -1,0 +1,123 @@
+{
+  "version": "20261130T092435Z",
+  "exported_at": "2026-11-30T09:24:35+00:00",
+  "commit": "c85f773",
+  "sample_of": "https://storage.googleapis.com/foota-toota-505511",
+  "sampled_at": "2026-11-30T12:15:03+00:00",
+  "leagues": [
+    "belgian_pro_league",
+    "brasileirao_serie_a",
+    "bundesliga",
+    "champions_league",
+    "championship",
+    "epl",
+    "eredivisie",
+    "la_liga",
+    "ligue_1",
+    "primeira_liga",
+    "scottish_premiership",
+    "serie_a"
+  ],
+  "seasons": [
+    2024,
+    2025,
+    2026
+  ],
+  "files": [
+    {
+      "path": "silver/matches.parquet",
+      "table": "silver.matches",
+      "rows": 11317
+    },
+    {
+      "path": "silver/teams.parquet",
+      "table": "silver.teams",
+      "rows": 262
+    },
+    {
+      "path": "silver/standings.parquet",
+      "table": "silver.standings",
+      "rows": 212
+    },
+    {
+      "path": "silver/news_articles.parquet",
+      "table": "silver.news_articles",
+      "rows": 368
+    },
+    {
+      "path": "gold/predictions.parquet",
+      "table": "gold.predictions",
+      "rows": 1967
+    },
+    {
+      "path": "silver/match_stats.parquet",
+      "table": "silver.match_stats",
+      "rows": 8157
+    },
+    {
+      "path": "silver/match_odds.parquet",
+      "table": "silver.match_odds",
+      "rows": 9279
+    },
+    {
+      "path": "silver/match_goals.parquet",
+      "table": "silver.match_goals",
+      "rows": 2261
+    },
+    {
+      "path": "silver/match_tactics.parquet",
+      "table": "silver.match_tactics",
+      "rows": 380
+    },
+    {
+      "path": "silver/match_weather.parquet",
+      "table": "silver.match_weather",
+      "rows": 740
+    },
+    {
+      "path": "gold/match_features_brasileirao.parquet",
+      "table": "gold.match_features_brasileirao",
+      "rows": 1140
+    },
+    {
+      "path": "gold/match_features_bundesliga.parquet",
+      "table": "gold.match_features_bundesliga",
+      "rows": 918
+    },
+    {
+      "path": "gold/match_features_championship.parquet",
+      "table": "gold.match_features_championship",
+      "rows": 1656
+    },
+    {
+      "path": "gold/match_features_epl.parquet",
+      "table": "gold.match_features_epl",
+      "rows": 1140
+    },
+    {
+      "path": "gold/match_features_eredivisie.parquet",
+      "table": "gold.match_features_eredivisie",
+      "rows": 918
+    },
+    {
+      "path": "gold/match_features_la_liga.parquet",
+      "table": "gold.match_features_la_liga",
+      "rows": 1140
+    },
+    {
+      "path": "gold/match_features_ligue_1.parquet",
+      "table": "gold.match_features_ligue_1",
+      "rows": 918
+    },
+    {
+      "path": "gold/match_features_primeira_liga.parquet",
+      "table": "gold.match_features_primeira_liga",
+      "rows": 918
+    },
+    {
+      "path": "gold/match_features_serie_a.parquet",
+      "table": "gold.match_features_serie_a",
+      "rows": 1140
+    }
+  ]
+}

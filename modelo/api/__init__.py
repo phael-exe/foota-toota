@@ -51,6 +51,7 @@ from .features import (
 )
 from .modelos import (
     REGISTRY_TIMEOUT_S,
+    Composto,
     Fonte,
     Modelo,
     Modelos,
@@ -67,6 +68,7 @@ from .predicao import (
     probabilidades,
     vetor,
 )
+from .registro import LogJson, saida_de_log, solicitante, trace
 from .rotas import (
     Pedido,
     criar_app,
@@ -81,10 +83,12 @@ __all__ = [
     "PIPELINE",
     "RAIZ",
     "REGISTRY_TIMEOUT_S",
+    "Composto",
     "Config",
     "Features",
     "Fonte",
     "Liga",
+    "LogJson",
     "Modelo",
     "Modelos",
     "PastaLocal",
@@ -101,6 +105,9 @@ __all__ = [
     "predicao",
     "prediction_id",
     "probabilidades",
+    "saida_de_log",
+    "solicitante",
+    "trace",
     "validar",
     "vetor",
 ]

@@ -1,0 +1,2842 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Smart Soccer Hub API",
+    "version": "0.0.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["health"],
+        "summary": "Get Health",
+        "description": "A API está no ar e alcança o banco. 503 quando o banco não responde.",
+        "operationId": "get_health",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": ["auth"],
+        "summary": "Get Me",
+        "description": "Quem está logado, com o time do coração.",
+        "operationId": "get_me",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado"
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["auth"],
+        "summary": "Logout",
+        "description": "Encerra a sessão: apaga no banco e limpa o cookie.",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Origem não permitida"
+          }
+        }
+      }
+    },
+    "/api/conta/time-do-coracao": {
+      "put": {
+        "tags": ["conta"],
+        "summary": "Set Favorite Team",
+        "description": "Escolhe o time do coração; só vale um time que a plataforma mostra.",
+        "operationId": "set_favorite_team",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EscolhaDoTime"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimeResumo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Origem não permitida"
+          },
+          "404": {
+            "description": "Time não encontrado"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["conta"],
+        "summary": "Clear Favorite Team",
+        "operationId": "clear_favorite_team",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Origem não permitida"
+          }
+        }
+      }
+    },
+    "/api/conversas": {
+      "get": {
+        "tags": ["conversas"],
+        "summary": "List Conversations",
+        "description": "As conversas da pessoa, da mais recente à mais antiga.",
+        "operationId": "list_conversations",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResumoDaConversa"
+                  },
+                  "type": "array",
+                  "title": "Response List Conversations"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Origem não permitida"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["conversas"],
+        "summary": "Delete All Conversations",
+        "description": "Apaga todas as conversas da pessoa.",
+        "operationId": "delete_all_conversations",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Origem não permitida"
+          }
+        }
+      }
+    },
+    "/api/conversas/{thread_id}": {
+      "get": {
+        "tags": ["conversas"],
+        "summary": "Get Conversation",
+        "description": "A conversa com as mensagens. A de outra pessoa é 404, como se não existisse.",
+        "operationId": "get_conversation",
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Thread Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheDaConversa"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Origem não permitida"
+          },
+          "404": {
+            "description": "Conversa não encontrada"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["conversas"],
+        "summary": "Delete Conversation",
+        "operationId": "delete_conversation",
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Thread Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Não autenticado"
+          },
+          "403": {
+            "description": "Origem não permitida"
+          },
+          "404": {
+            "description": "Conversa não encontrada"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/versao": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "Get Data Version",
+        "description": "A versão dos dados e o \"agora\" da plataforma (com a amostra, a hora da exportação).",
+        "operationId": "get_data_version",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersaoDados"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/ligas": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "List Leagues",
+        "operationId": "list_leagues",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Liga"
+                  },
+                  "type": "array",
+                  "title": "Response List Leagues"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/ligas/{liga_id}": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "Get League",
+        "operationId": "get_league",
+        "parameters": [
+          {
+            "name": "liga_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Liga Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Liga"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Liga não encontrada"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/ligas/{liga_id}/classificacao": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "Get Standings",
+        "description": "A oficial, se a fonte tiver; senão, calculada dos jogos (`oficial: false`).",
+        "operationId": "get_standings",
+        "parameters": [
+          {
+            "name": "liga_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Liga Id"
+            }
+          },
+          {
+            "name": "temporada",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Temporada"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Classificacao"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Liga ou temporada não encontrada"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/jogos": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "List Matches",
+        "operationId": "list_matches",
+        "parameters": [
+          {
+            "name": "liga",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Liga"
+            }
+          },
+          {
+            "name": "time",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time"
+            }
+          },
+          {
+            "name": "temporada",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Temporada"
+            }
+          },
+          {
+            "name": "rodada",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rodada"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["agendada", "a_confirmar", "encerrada", "adiada", "cancelada"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Data"
+            }
+          },
+          {
+            "name": "dias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 31,
+              "minimum": 1,
+              "description": "Quantos dias a partir de `data`",
+              "default": 1,
+              "title": "Dias"
+            },
+            "description": "Quantos dias a partir de `data`"
+          },
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "De"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ate"
+            }
+          },
+          {
+            "name": "recentes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Do mais recente ao mais antigo",
+              "default": false,
+              "title": "Recentes"
+            },
+            "description": "Do mais recente ao mais antigo"
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 400,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limite"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Partida"
+                  },
+                  "title": "Response List Matches"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/cartoes": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "List Match Cards",
+        "description": "Os mesmos jogos de `/jogos`, com a forma dos dois times antes de cada um.",
+        "operationId": "list_match_cards",
+        "parameters": [
+          {
+            "name": "liga",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Liga"
+            }
+          },
+          {
+            "name": "time",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Time"
+            }
+          },
+          {
+            "name": "temporada",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Temporada"
+            }
+          },
+          {
+            "name": "rodada",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Rodada"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": ["agendada", "a_confirmar", "encerrada", "adiada", "cancelada"],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Data"
+            }
+          },
+          {
+            "name": "dias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 31,
+              "minimum": 1,
+              "description": "Quantos dias a partir de `data`",
+              "default": 1,
+              "title": "Dias"
+            },
+            "description": "Quantos dias a partir de `data`"
+          },
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "De"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ate"
+            }
+          },
+          {
+            "name": "recentes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Do mais recente ao mais antigo",
+              "default": false,
+              "title": "Recentes"
+            },
+            "description": "Do mais recente ao mais antigo"
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 400,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limite"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CartaoPartida"
+                  },
+                  "title": "Response List Match Cards"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/jogos/{liga_id}/{dia}/{confronto}": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "Get Match",
+        "description": "O jogo com os blocos que existirem (cada bloco ausente vem vazio ou nulo).",
+        "operationId": "get_match",
+        "parameters": [
+          {
+            "name": "liga_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Liga Id"
+            }
+          },
+          {
+            "name": "dia",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Dia"
+            }
+          },
+          {
+            "name": "confronto",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Confronto"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalhePartida"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Jogo não encontrado"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/times/{time_id}": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "Get Team",
+        "operationId": "get_team",
+        "parameters": [
+          {
+            "name": "time_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Time Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheTime"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Time não encontrado"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/times": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "Search Teams",
+        "description": "Os times pelo nome, o nome curto, a sigla ou um apelido (\"Galo\", \"Spurs\").",
+        "operationId": "search_teams",
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 60,
+              "description": "Nome, sigla ou apelido",
+              "title": "Busca"
+            },
+            "description": "Nome, sigla ou apelido"
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limite"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Time"
+                  },
+                  "title": "Response Search Teams"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/ligas/{liga_id}/times": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "List Teams",
+        "operationId": "list_teams",
+        "parameters": [
+          {
+            "name": "liga_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Liga Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Time"
+                  },
+                  "title": "Response List Teams"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Liga não encontrada"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/confronto": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "Get Head To Head",
+        "operationId": "get_head_to_head",
+        "parameters": [
+          {
+            "name": "a",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "A"
+            }
+          },
+          {
+            "name": "b",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "B"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "default": 5,
+              "title": "Limite"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Confronto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Time não encontrado"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/times/{time_id}/noticias": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "List Team News",
+        "description": "As notícias de futebol que citam o time, pelo nome ou por um apelido.",
+        "operationId": "list_team_news",
+        "parameters": [
+          {
+            "name": "time_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Time Id"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limite"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Noticia"
+                  },
+                  "title": "Response List Team News"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Time não encontrado"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/noticias": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "List News",
+        "operationId": "list_news",
+        "parameters": [
+          {
+            "name": "idioma",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idioma"
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "futebol",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Só as de futebol, ou só as outras",
+              "title": "Futebol"
+            },
+            "description": "Só as de futebol, ou só as outras"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Noticia"
+                  },
+                  "title": "Response List News"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/futebol/videos": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "Get Videos",
+        "description": "O melhor vídeo para a busca, ou o motivo de não haver (`motivo`).",
+        "operationId": "get_videos",
+        "parameters": [
+          {
+            "name": "busca",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 80,
+              "description": "O time e o assunto, como \"Corinthians melhores momentos\"",
+              "title": "Busca"
+            },
+            "description": "O time e o assunto, como \"Corinthians melhores momentos\""
+          },
+          {
+            "name": "jogo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A chave de um jogo encerrado (liga/AAAA-MM-DD/mandante-x-visitante)",
+              "title": "Jogo"
+            },
+            "description": "A chave de um jogo encerrado (liga/AAAA-MM-DD/mandante-x-visitante)"
+          },
+          {
+            "name": "recentes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Só os vídeos dos últimos 30 dias",
+              "default": false,
+              "title": "Recentes"
+            },
+            "description": "Só os vídeos dos últimos 30 dias"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoVideo"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Jogo não encontrado"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CartaoPartida": {
+        "properties": {
+          "partida": {
+            "$ref": "#/components/schemas/Partida"
+          },
+          "forma_mandante": {
+            "items": {
+              "type": "string",
+              "enum": ["V", "E", "D"]
+            },
+            "type": "array",
+            "title": "Forma Mandante"
+          },
+          "forma_visitante": {
+            "items": {
+              "type": "string",
+              "enum": ["V", "E", "D"]
+            },
+            "type": "array",
+            "title": "Forma Visitante"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["partida", "forma_mandante", "forma_visitante"],
+        "title": "CartaoPartida",
+        "description": "A partida com a forma dos dois times antes dela: o que o card de partida mostra."
+      },
+      "Classificacao": {
+        "properties": {
+          "liga_id": {
+            "type": "string",
+            "title": "Liga Id"
+          },
+          "temporada": {
+            "$ref": "#/components/schemas/Temporada"
+          },
+          "oficial": {
+            "type": "boolean",
+            "title": "Oficial",
+            "description": "A da fonte; senão, calculada dos jogos pela plataforma."
+          },
+          "linhas": {
+            "items": {
+              "$ref": "#/components/schemas/LinhaClassificacao"
+            },
+            "type": "array",
+            "title": "Linhas"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["liga_id", "temporada", "oficial", "linhas"],
+        "title": "Classificacao"
+      },
+      "Clima": {
+        "properties": {
+          "temperatura_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperatura C"
+          },
+          "sensacao_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensacao C"
+          },
+          "umidade_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Umidade Pct"
+          },
+          "chuva_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chuva Mm"
+          },
+          "condicao": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condicao"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["temperatura_c", "sensacao_c", "umidade_pct", "chuva_mm", "condicao"],
+        "title": "Clima"
+      },
+      "Cobertura": {
+        "properties": {
+          "classificacao_oficial": {
+            "type": "boolean",
+            "title": "Classificacao Oficial"
+          },
+          "estatisticas": {
+            "type": "boolean",
+            "title": "Estatisticas"
+          },
+          "odds": {
+            "type": "boolean",
+            "title": "Odds"
+          },
+          "gols": {
+            "type": "boolean",
+            "title": "Gols"
+          },
+          "escalacao": {
+            "type": "boolean",
+            "title": "Escalacao"
+          },
+          "clima": {
+            "type": "boolean",
+            "title": "Clima"
+          },
+          "fatores": {
+            "type": "boolean",
+            "title": "Fatores"
+          },
+          "predicoes": {
+            "type": "boolean",
+            "title": "Predicoes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "classificacao_oficial",
+          "estatisticas",
+          "odds",
+          "gols",
+          "escalacao",
+          "clima",
+          "fatores",
+          "predicoes"
+        ],
+        "title": "Cobertura",
+        "description": "O que a liga tem: a tela mostra só os blocos que existem."
+      },
+      "Confronto": {
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/TimeResumo"
+          },
+          "b": {
+            "$ref": "#/components/schemas/TimeResumo"
+          },
+          "vitorias_a": {
+            "type": "integer",
+            "title": "Vitorias A"
+          },
+          "empates": {
+            "type": "integer",
+            "title": "Empates"
+          },
+          "vitorias_b": {
+            "type": "integer",
+            "title": "Vitorias B"
+          },
+          "partidas": {
+            "items": {
+              "$ref": "#/components/schemas/Partida"
+            },
+            "type": "array",
+            "title": "Partidas"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["a", "b", "vitorias_a", "empates", "vitorias_b", "partidas"],
+        "title": "Confronto"
+      },
+      "Desempenho": {
+        "properties": {
+          "jogos": {
+            "type": "integer",
+            "title": "Jogos"
+          },
+          "vitorias": {
+            "type": "integer",
+            "title": "Vitorias"
+          },
+          "empates": {
+            "type": "integer",
+            "title": "Empates"
+          },
+          "derrotas": {
+            "type": "integer",
+            "title": "Derrotas"
+          },
+          "gols_pro": {
+            "type": "integer",
+            "title": "Gols Pro"
+          },
+          "gols_contra": {
+            "type": "integer",
+            "title": "Gols Contra"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["jogos", "vitorias", "empates", "derrotas", "gols_pro", "gols_contra"],
+        "title": "Desempenho"
+      },
+      "DetalheDaConversa": {
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Thread Id"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "atualizada_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Atualizada Em"
+          },
+          "mensagens": {
+            "items": {
+              "$ref": "#/components/schemas/MensagemGuardada"
+            },
+            "type": "array",
+            "title": "Mensagens"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["thread_id", "titulo", "atualizada_em", "mensagens"],
+        "title": "DetalheDaConversa"
+      },
+      "DetalhePartida": {
+        "properties": {
+          "partida": {
+            "$ref": "#/components/schemas/Partida"
+          },
+          "estadio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estadio"
+          },
+          "estatisticas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Estatisticas"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mercado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Mercado"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gols": {
+            "items": {
+              "$ref": "#/components/schemas/Gol"
+            },
+            "type": "array",
+            "title": "Gols"
+          },
+          "escalacao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Escalacao"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clima": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Clima"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fatores": {
+            "items": {
+              "$ref": "#/components/schemas/Fator"
+            },
+            "type": "array",
+            "title": "Fatores"
+          },
+          "forma_mandante": {
+            "items": {
+              "$ref": "#/components/schemas/ResultadoForma"
+            },
+            "type": "array",
+            "title": "Forma Mandante"
+          },
+          "forma_visitante": {
+            "items": {
+              "$ref": "#/components/schemas/ResultadoForma"
+            },
+            "type": "array",
+            "title": "Forma Visitante"
+          },
+          "confronto": {
+            "$ref": "#/components/schemas/Confronto"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "partida",
+          "estadio",
+          "estatisticas",
+          "mercado",
+          "gols",
+          "escalacao",
+          "clima",
+          "fatores",
+          "forma_mandante",
+          "forma_visitante",
+          "confronto"
+        ],
+        "title": "DetalhePartida"
+      },
+      "DetalheTime": {
+        "properties": {
+          "time": {
+            "$ref": "#/components/schemas/Time"
+          },
+          "temporada": {
+            "$ref": "#/components/schemas/Temporada"
+          },
+          "posicao": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posicao"
+          },
+          "forma": {
+            "items": {
+              "$ref": "#/components/schemas/ResultadoForma"
+            },
+            "type": "array",
+            "title": "Forma"
+          },
+          "proximas": {
+            "items": {
+              "$ref": "#/components/schemas/Partida"
+            },
+            "type": "array",
+            "title": "Proximas"
+          },
+          "em_casa": {
+            "$ref": "#/components/schemas/Desempenho"
+          },
+          "fora": {
+            "$ref": "#/components/schemas/Desempenho"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["time", "temporada", "posicao", "forma", "proximas", "em_casa", "fora"],
+        "title": "DetalheTime"
+      },
+      "Escalacao": {
+        "properties": {
+          "formacao_mandante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formacao Mandante"
+          },
+          "formacao_visitante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formacao Visitante"
+          },
+          "tecnico_mandante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tecnico Mandante"
+          },
+          "tecnico_visitante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tecnico Visitante"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "formacao_mandante",
+          "formacao_visitante",
+          "tecnico_mandante",
+          "tecnico_visitante"
+        ],
+        "title": "Escalacao"
+      },
+      "EscolhaDoTime": {
+        "properties": {
+          "time_id": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Time Id"
+          }
+        },
+        "type": "object",
+        "required": ["time_id"],
+        "title": "EscolhaDoTime"
+      },
+      "Estatisticas": {
+        "properties": {
+          "mandante": {
+            "$ref": "#/components/schemas/LadoEstatisticas"
+          },
+          "visitante": {
+            "$ref": "#/components/schemas/LadoEstatisticas"
+          },
+          "arbitro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arbitro"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["mandante", "visitante", "arbitro"],
+        "title": "Estatisticas"
+      },
+      "Fator": {
+        "properties": {
+          "chave": {
+            "type": "string",
+            "title": "Chave"
+          },
+          "rotulo": {
+            "type": "string",
+            "title": "Rotulo"
+          },
+          "mandante": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mandante"
+          },
+          "visitante": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visitante"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["chave", "rotulo", "mandante", "visitante"],
+        "title": "Fator"
+      },
+      "Gol": {
+        "properties": {
+          "minuto": {
+            "type": "integer",
+            "title": "Minuto"
+          },
+          "acrescimo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acrescimo"
+          },
+          "lado": {
+            "type": "string",
+            "enum": ["mandante", "visitante"],
+            "title": "Lado"
+          },
+          "autor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autor"
+          },
+          "assistencia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assistencia"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": ["normal", "penalti", "contra"],
+            "title": "Tipo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["minuto", "acrescimo", "lado", "autor", "assistencia", "tipo"],
+        "title": "Gol"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["ok", "degraded"],
+            "title": "Status"
+          },
+          "database": {
+            "type": "string",
+            "enum": ["ok", "unavailable"],
+            "title": "Database"
+          }
+        },
+        "type": "object",
+        "required": ["status", "database"],
+        "title": "Health"
+      },
+      "LadoEstatisticas": {
+        "properties": {
+          "chutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chutes"
+          },
+          "chutes_no_alvo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chutes No Alvo"
+          },
+          "faltas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Faltas"
+          },
+          "escanteios": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escanteios"
+          },
+          "amarelos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amarelos"
+          },
+          "vermelhos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vermelhos"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["chutes", "chutes_no_alvo", "faltas", "escanteios", "amarelos", "vermelhos"],
+        "title": "LadoEstatisticas"
+      },
+      "Liga": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "pais": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pais"
+          },
+          "temporada_atual": {
+            "$ref": "#/components/schemas/Temporada"
+          },
+          "temporadas": {
+            "items": {
+              "$ref": "#/components/schemas/Temporada"
+            },
+            "type": "array",
+            "title": "Temporadas"
+          },
+          "zonas": {
+            "items": {
+              "$ref": "#/components/schemas/Zona"
+            },
+            "type": "array",
+            "title": "Zonas"
+          },
+          "cobertura": {
+            "$ref": "#/components/schemas/Cobertura"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["id", "nome", "pais", "temporada_atual", "temporadas", "zonas", "cobertura"],
+        "title": "Liga"
+      },
+      "LinhaClassificacao": {
+        "properties": {
+          "posicao": {
+            "type": "integer",
+            "title": "Posicao"
+          },
+          "time": {
+            "$ref": "#/components/schemas/TimeResumo"
+          },
+          "jogos": {
+            "type": "integer",
+            "title": "Jogos"
+          },
+          "vitorias": {
+            "type": "integer",
+            "title": "Vitorias"
+          },
+          "empates": {
+            "type": "integer",
+            "title": "Empates"
+          },
+          "derrotas": {
+            "type": "integer",
+            "title": "Derrotas"
+          },
+          "gols_pro": {
+            "type": "integer",
+            "title": "Gols Pro"
+          },
+          "gols_contra": {
+            "type": "integer",
+            "title": "Gols Contra"
+          },
+          "saldo": {
+            "type": "integer",
+            "title": "Saldo"
+          },
+          "pontos": {
+            "type": "integer",
+            "title": "Pontos"
+          },
+          "forma": {
+            "items": {
+              "type": "string",
+              "enum": ["V", "E", "D"]
+            },
+            "type": "array",
+            "title": "Forma"
+          },
+          "zona": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Zona"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "posicao",
+          "time",
+          "jogos",
+          "vitorias",
+          "empates",
+          "derrotas",
+          "gols_pro",
+          "gols_contra",
+          "saldo",
+          "pontos",
+          "forma",
+          "zona"
+        ],
+        "title": "LinhaClassificacao"
+      },
+      "Me": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "picture_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Url"
+          },
+          "time_do_coracao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimeResumo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chat_liberado": {
+            "type": "boolean",
+            "title": "Chat Liberado"
+          }
+        },
+        "type": "object",
+        "required": ["id", "email", "name", "picture_url", "time_do_coracao", "chat_liberado"],
+        "title": "Me"
+      },
+      "MensagemGuardada": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Id"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["user", "assistant"],
+            "title": "Role"
+          },
+          "texto": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Texto"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoGuardado"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": ["id", "role", "texto"],
+        "title": "MensagemGuardada",
+        "description": "Uma mensagem como o site a mostra: o texto e, na resposta, o vídeo."
+      },
+      "Mercado": {
+        "properties": {
+          "fonte": {
+            "type": "string",
+            "title": "Fonte"
+          },
+          "probabilidades": {
+            "$ref": "#/components/schemas/Probabilidades"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["fonte", "probabilidades"],
+        "title": "Mercado",
+        "description": "A probabilidade implícita nas odds de fechamento (1/odd, normalizada)."
+      },
+      "Noticia": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "resumo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumo"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "fonte": {
+            "type": "string",
+            "title": "Fonte"
+          },
+          "publicada_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Publicada Em"
+          },
+          "idioma": {
+            "type": "string",
+            "title": "Idioma"
+          },
+          "futebol": {
+            "type": "boolean",
+            "title": "Futebol"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["id", "titulo", "resumo", "url", "fonte", "publicada_em", "idioma", "futebol"],
+        "title": "Noticia"
+      },
+      "Partida": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "A chave da partida (chave_partida)."
+          },
+          "liga_id": {
+            "type": "string",
+            "title": "Liga Id"
+          },
+          "temporada": {
+            "type": "integer",
+            "title": "Temporada"
+          },
+          "rodada": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rodada"
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Inicio"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["agendada", "a_confirmar", "encerrada", "adiada", "cancelada"],
+            "title": "Status"
+          },
+          "mandante": {
+            "$ref": "#/components/schemas/TimeResumo"
+          },
+          "visitante": {
+            "$ref": "#/components/schemas/TimeResumo"
+          },
+          "placar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Placar"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "intervalo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Placar"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "publico": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publico"
+          },
+          "predicao": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Predicao"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "liga_id",
+          "temporada",
+          "rodada",
+          "inicio",
+          "status",
+          "mandante",
+          "visitante",
+          "placar",
+          "intervalo",
+          "publico",
+          "predicao"
+        ],
+        "title": "Partida"
+      },
+      "Placar": {
+        "properties": {
+          "mandante": {
+            "type": "integer",
+            "title": "Mandante"
+          },
+          "visitante": {
+            "type": "integer",
+            "title": "Visitante"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["mandante", "visitante"],
+        "title": "Placar"
+      },
+      "Predicao": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "probabilidades": {
+            "$ref": "#/components/schemas/Probabilidades"
+          },
+          "modelo": {
+            "type": "string",
+            "title": "Modelo"
+          },
+          "versao": {
+            "type": "string",
+            "title": "Versao"
+          },
+          "feita_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Feita Em"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["id", "probabilidades", "modelo", "versao", "feita_em"],
+        "title": "Predicao"
+      },
+      "Probabilidades": {
+        "properties": {
+          "mandante": {
+            "type": "number",
+            "title": "Mandante"
+          },
+          "empate": {
+            "type": "number",
+            "title": "Empate"
+          },
+          "visitante": {
+            "type": "number",
+            "title": "Visitante"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["mandante", "empate", "visitante"],
+        "title": "Probabilidades"
+      },
+      "ResultadoForma": {
+        "properties": {
+          "resultado": {
+            "type": "string",
+            "enum": ["V", "E", "D"],
+            "title": "Resultado"
+          },
+          "partida_id": {
+            "type": "string",
+            "title": "Partida Id"
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Inicio"
+          },
+          "adversario": {
+            "$ref": "#/components/schemas/TimeResumo"
+          },
+          "em_casa": {
+            "type": "boolean",
+            "title": "Em Casa"
+          },
+          "placar": {
+            "$ref": "#/components/schemas/Placar"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["resultado", "partida_id", "inicio", "adversario", "em_casa", "placar"],
+        "title": "ResultadoForma"
+      },
+      "ResultadoVideo": {
+        "properties": {
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Video"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["nao_encontrado", "jogo_nao_encerrado", "indisponivel"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["video", "motivo"],
+        "title": "ResultadoVideo",
+        "description": "O melhor vídeo para a busca, ou o motivo de não haver (nunca um erro: o chat explica)."
+      },
+      "ResumoDaConversa": {
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Thread Id"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "atualizada_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Atualizada Em"
+          },
+          "mensagens": {
+            "type": "integer",
+            "title": "Mensagens"
+          }
+        },
+        "type": "object",
+        "required": ["thread_id", "titulo", "atualizada_em", "mensagens"],
+        "title": "ResumoDaConversa"
+      },
+      "Temporada": {
+        "properties": {
+          "ano": {
+            "type": "integer",
+            "title": "Ano"
+          },
+          "rotulo": {
+            "type": "string",
+            "title": "Rotulo",
+            "description": "Como a temporada aparece na tela: \"2026\" ou \"2026/27\"."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["ano", "rotulo"],
+        "title": "Temporada"
+      },
+      "Time": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "nome_curto": {
+            "type": "string",
+            "title": "Nome Curto"
+          },
+          "sigla": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sigla"
+          },
+          "escudo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escudo Url"
+          },
+          "liga_id": {
+            "type": "string",
+            "title": "Liga Id"
+          },
+          "pais": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pais"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["id", "nome", "nome_curto", "sigla", "escudo_url", "liga_id", "pais"],
+        "title": "Time"
+      },
+      "TimeResumo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "nome_curto": {
+            "type": "string",
+            "title": "Nome Curto"
+          },
+          "sigla": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sigla"
+          },
+          "escudo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escudo Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["id", "nome", "nome_curto", "sigla", "escudo_url"],
+        "title": "TimeResumo"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": ["loc", "msg", "type"],
+        "title": "ValidationError"
+      },
+      "VersaoDados": {
+        "properties": {
+          "versao": {
+            "type": "string",
+            "title": "Versao"
+          },
+          "exportada_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Exportada Em"
+          },
+          "commit": {
+            "type": "string",
+            "title": "Commit"
+          },
+          "amostra": {
+            "type": "boolean",
+            "title": "Amostra",
+            "description": "A cópia congelada no repositório, não o bucket ao vivo."
+          },
+          "agora": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Agora",
+            "description": "O \"agora\" da plataforma: com a amostra, a exportação."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["versao", "exportada_em", "commit", "amostra", "agora"],
+        "title": "VersaoDados"
+      },
+      "Video": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "O id do vídeo no YouTube (11 caracteres)."
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "canal": {
+            "type": "string",
+            "title": "Canal"
+          },
+          "publicado_em": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Publicado Em"
+          },
+          "duracao_s": {
+            "type": "integer",
+            "title": "Duracao S"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "O endereço do vídeo no YouTube."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["id", "titulo", "canal", "publicado_em", "duracao_s", "url"],
+        "title": "Video",
+        "description": "Um vídeo do YouTube que o site pode incorporar."
+      },
+      "VideoGuardado": {
+        "properties": {
+          "video_id": {
+            "type": "string",
+            "pattern": "[A-Za-z0-9_-]{11}",
+            "title": "Video Id"
+          },
+          "titulo": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Titulo"
+          },
+          "canal": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Canal"
+          }
+        },
+        "type": "object",
+        "required": ["video_id", "titulo", "canal"],
+        "title": "VideoGuardado"
+      },
+      "Zona": {
+        "properties": {
+          "nome": {
+            "type": "string",
+            "title": "Nome"
+          },
+          "de": {
+            "type": "integer",
+            "title": "De"
+          },
+          "ate": {
+            "type": "integer",
+            "title": "Ate"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": ["continental", "continental_secundaria", "rebaixamento"],
+            "title": "Tipo"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["nome", "de", "ate", "tipo"],
+        "title": "Zona"
+      }
+    }
+  }
+}

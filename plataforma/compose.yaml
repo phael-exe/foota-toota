@@ -1,0 +1,73 @@
+# A plataforma inteira pelas imagens, como vai rodar na nuvem: docker compose up --build
+# Web em http://localhost:3000. Para desenvolver, use o pnpm dev; isto aqui prova as imagens.
+name: smart-soccer-hub-stack
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: soccer_hub
+      POSTGRES_PASSWORD: soccer_hub
+      POSTGRES_DB: soccer_hub
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U soccer_hub -d soccer_hub"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      # A imagem nasce em prod; aqui é um ensaio local (http e o cliente OAuth local).
+      APP_ENV: local
+      DATABASE_URL: postgresql+psycopg://soccer_hub:soccer_hub@postgres:5432/soccer_hub
+      PORT: "8000"
+      APP_URL: http://localhost:3000
+      AUTH_SECRET: dev-only-auth-secret-0123456789abcdef
+      # O compose lê o .env da raiz para preencher estas duas.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?defina no .env da raiz}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?defina no .env da raiz}
+      CHAT_AGENTES_URL: http://agents:8080
+      CHAT_EMAILS_PERMITIDOS: ${CHAT_EMAILS_PERMITIDOS:-}
+      AGENTS_TOKEN_INTERNO: dev-only-token-interno
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  mcp:
+    build:
+      context: .
+      dockerfile: apps/mcp/Dockerfile
+    environment:
+      APP_ENV: local
+      MCP_API_URL: http://api:8000
+
+  agents:
+    build:
+      context: .
+      dockerfile: apps/agents/Dockerfile
+    environment:
+      # Local para poder usar o LLM falso: o ensaio das imagens não gasta crédito da Anthropic.
+      APP_ENV: local
+      AGENTS_MCP_URL: http://mcp:8080/mcp
+      AGENTS_LLM_URL: http://127.0.0.1:8080/llm-falso
+      AGENTS_TOKEN_INTERNO: dev-only-token-interno
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:8000
+    ports:
+      # Só no loopback: é um ambiente de teste local.
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  postgres-data:

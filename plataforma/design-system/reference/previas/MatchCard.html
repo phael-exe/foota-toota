@@ -1,0 +1,16 @@
+<!-- @dsCard group="Futebol" height=520 width=940 -->
+<!doctype html>
+<html lang="pt-BR">
+<head><link rel="stylesheet" href="_lib/tokens.css"><link rel="stylesheet" href="_lib/bundle.css"><script>document.documentElement.setAttribute('data-theme', new URLSearchParams(location.search).get('tema') || 'dark')</script><script src="_lib/react.production.min.js"></script><script src="_lib/react-dom.production.min.js"></script><script src="_lib/bundle.js"></script><meta charset="utf-8"><title>MatchCard</title></head>
+<body>
+<div id="root" class="lm-pad"></div>
+<script>
+var S = window.BaseLima, h = React.createElement;
+var ARS={name:'Arsenal',code:'ARS',color:'#c8102e'}, CHE={name:'Chelsea',code:'CHE',color:'#034694'},
+LIV={name:'Liverpool',code:'LIV',color:'#a6192e'}, MCI={name:'Manchester City',code:'MCI',color:'#5b9bd5'},
+NEW={name:'Newcastle',code:'NEW',color:'#241f20'}, AVL={name:'Aston Villa',code:'AVL',color:'#670e36'};
+
+ReactDOM.createRoot(document.getElementById('root')).render(h(React.Fragment,null,h(S.MatchCard,{competition:'Premier League',round:'Rodada 8',status:'scheduled',date:'Sáb, 19/10',time:'12:30',home:Object.assign({form:['V','V','E','D','V']},ARS),away:Object.assign({form:['E','V','E','V','V']},CHE),prediction:{home:0.44,draw:0.27,away:0.29}}),h('div',{className:'lm-col',style:{gap:16,flex:1,minWidth:0}},h(S.MatchCard,{competition:'Premier League',round:'Rodada 8',status:'live',minute:67,home:Object.assign({score:2},LIV),away:Object.assign({score:1},MCI)}),h(S.MatchCard,{competition:'Premier League',round:'Rodada 7',status:'finished',date:'Sáb, 12/10',home:Object.assign({score:0},NEW),away:Object.assign({score:0},AVL)}))));
+</script>
+</body>
+</html>

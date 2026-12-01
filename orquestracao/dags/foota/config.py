@@ -12,6 +12,8 @@ REGIAO = "us-central1"
 JOB_COLETOR = "foota-toota-coletor"
 JOB_NOTICIAS = "foota-toota-news-job"
 JOB_BATCH = "foota-toota-batch"
+JOB_STATS = "foota-toota-stats-job"
+JOB_TREINO = "foota-toota-treino"
 JOB_DATAFLOW = "foota-toota-partidas"
 API = "modelo-api"
 
@@ -20,13 +22,25 @@ BUCKET_STREAM = "foota-toota-505511-stream"
 TEMPLATE_DATAFLOW = f"gs://{BUCKET_STREAM}/dataflow/templates/partidas.json"
 ASSINATURA_EVENTOS = f"projects/{PROJETO}/subscriptions/eventos-dataflow"
 
-# Competições com modelo: o coletor ao vivo consulta estas, e o replay só
-# aceita estas (cada uma tem a tabela com o split do treino)
-COMPETICOES_AO_VIVO = ("BSA", "PL")
-TABELA_SPLIT = {
-    "BSA": "gold.match_training_brasileirao",
-    "PL": "gold.match_training_epl",
+# Competições com modelo na API (modelo/api/config.py), pelo código do
+# Football-Data.org: o league_id da silver e a tabela com o split do treino.
+# O coletor ao vivo consulta estas (9 chamadas a cada 5 minutos, dentro das 10
+# por minuto do plano gratuito), o replay só aceita estas e a janela do
+# streaming olha os jogos delas
+COMPETICOES = {
+    "BSA": ("brasileirao_serie_a", "gold.match_training_brasileirao"),
+    "PL": ("epl", "gold.match_training_epl"),
+    "SA": ("serie_a", "gold.match_training_serie_a"),
+    "PD": ("la_liga", "gold.match_training_la_liga"),
+    "BL1": ("bundesliga", "gold.match_training_bundesliga"),
+    "FL1": ("ligue_1", "gold.match_training_ligue_1"),
+    "DED": ("eredivisie", "gold.match_training_eredivisie"),
+    "PPL": ("primeira_liga", "gold.match_training_primeira_liga"),
+    "ELC": ("championship", "gold.match_training_championship"),
 }
+COMPETICOES_AO_VIVO = tuple(COMPETICOES)
+LIGAS_AO_VIVO = tuple(liga for liga, _ in COMPETICOES.values())
+TABELA_SPLIT = {codigo: tabela for codigo, (_, tabela) in COMPETICOES.items()}
 
 CONEXAO = "google_cloud_default"
 LOG_ALERTAS = "foota-toota-alertas"

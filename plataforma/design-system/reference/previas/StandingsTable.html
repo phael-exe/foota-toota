@@ -1,0 +1,16 @@
+<!-- @dsCard group="Futebol" height=400 width=900 -->
+<!doctype html>
+<html lang="pt-BR">
+<head><link rel="stylesheet" href="_lib/tokens.css"><link rel="stylesheet" href="_lib/bundle.css"><script>document.documentElement.setAttribute('data-theme', new URLSearchParams(location.search).get('tema') || 'dark')</script><script src="_lib/react.production.min.js"></script><script src="_lib/react-dom.production.min.js"></script><script src="_lib/bundle.js"></script><meta charset="utf-8"><title>StandingsTable</title></head>
+<body>
+<div id="root" class="lm-pad"></div>
+<script>
+var S = window.BaseLima, h = React.createElement;
+var ARS={name:'Arsenal',code:'ARS',color:'#c8102e'}, CHE={name:'Chelsea',code:'CHE',color:'#034694'},
+LIV={name:'Liverpool',code:'LIV',color:'#a6192e'}, MCI={name:'Manchester City',code:'MCI',color:'#5b9bd5'},
+NEW={name:'Newcastle',code:'NEW',color:'#241f20'}, AVL={name:'Aston Villa',code:'AVL',color:'#670e36'};
+
+ReactDOM.createRoot(document.getElementById('root')).render(h(S.StandingsTable,{rows:[{pos:1,team:'Liverpool',code:'LIV',color:LIV.color,p:8,w:6,d:1,l:1,gd:11,pts:19,form:['V','V','E','V','V'],zone:true},{pos:2,team:'Arsenal',code:'ARS',color:ARS.color,p:8,w:5,d:2,l:1,gd:9,pts:17,form:['V','E','V','V','D'],zone:true,highlight:true},{pos:3,team:'Manchester City',code:'MCI',color:MCI.color,p:8,w:5,d:1,l:2,gd:8,pts:16,form:['D','V','V','E','V'],zone:true},{pos:4,team:'Chelsea',code:'CHE',color:CHE.color,p:8,w:4,d:3,l:1,gd:5,pts:15,form:['E','V','E','V','V'],zone:true},{pos:5,team:'Aston Villa',code:'AVL',color:AVL.color,p:8,w:4,d:2,l:2,gd:2,pts:14,form:['V','D','V','E','V']},{pos:6,team:'Newcastle',code:'NEW',color:NEW.color,p:8,w:3,d:4,l:1,gd:3,pts:13,form:['E','E','V','E','D']}]}));
+</script>
+</body>
+</html>

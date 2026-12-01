@@ -1,5 +1,6 @@
 {
   "displayName": "foota-toota: dados atualizados",
+  "enabled": false,
   "documentation": {
     "content": "${log.extracted_label.mensagem}\n\nAviso automático do DAG `batch_diario`: a exportação nova já está carregada na plataforma.",
     "mimeType": "text/markdown",

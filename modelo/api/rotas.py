@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import logging
+import time
+from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
@@ -15,6 +17,7 @@ from .config import LIGAS, Config, Liga, agora
 from .features import Features
 from .modelos import Modelos, SemCampeaoError, SemModeloError, fonte_padrao
 from .predicao import predicao
+from .registro import solicitante, trace
 
 
 log = logging.getLogger("modelo")
@@ -174,6 +177,67 @@ def criar_app(
         except SemModeloError as erro:
             raise FalhaError(503, "indisponivel", str(erro)) from erro
 
+    def contexto(request: Request) -> dict:
+        """Quem pediu (o e-mail do token), a origem que o chamador declara
+        (X-Origem: dataflow, repredicao_diaria...) e o trace da requisição."""
+        cabecalhos = request.headers
+        return {
+            "solicitante": solicitante(
+                cabecalhos.get("authorization")
+                or cabecalhos.get("x-serverless-authorization")
+            ),
+            "origem": cabecalhos.get("x-origem"),
+            **trace(cabecalhos.get("x-cloud-trace-context"), cfg.projeto),
+        }
+
+    def registrar(p: dict, ctx: dict) -> None:
+        log.info(
+            "predição %s %s: casa %.2f, empate %.2f, fora %.2f (%s v%s)",
+            p["league_id"],
+            p["match_id"],
+            p["prob_home"],
+            p["prob_draw"],
+            p["prob_away"],
+            p["model_name"],
+            p["model_version"],
+            extra={
+                "campos": {
+                    "evento": "predicao",
+                    "liga": p["league_id"],
+                    "match_id": p["match_id"],
+                    "event_id": p["event_id"],
+                    "prediction_id": p["prediction_id"],
+                    "modelo": p["model_name"],
+                    "versao": p["model_version"],
+                    "prob_home": p["prob_home"],
+                    "prob_draw": p["prob_draw"],
+                    "prob_away": p["prob_away"],
+                    "resultado_previsto": p["predicted_outcome"],
+                    "features_ate": p["features_ate"],
+                    **ctx,
+                }
+            },
+        )
+
+    def registrar_falha(pedido: Pedido, falha: FalhaError, ctx: dict) -> None:
+        log.warning(
+            "sem predição %s: %s (%s)",
+            pedido.match_id,
+            falha.motivo,
+            falha.mensagem,
+            extra={
+                "campos": {
+                    "evento": "predicao_falhou",
+                    "liga": pedido.league_id,
+                    "match_id": pedido.match_id,
+                    "event_id": pedido.event_id,
+                    "motivo": falha.motivo,
+                    "status": falha.status,
+                    **ctx,
+                }
+            },
+        )
+
     def prever(pedido: Pedido) -> dict:
         """A predição do pedido, ou FalhaError."""
         liga, linha = localizar(pedido)
@@ -198,26 +262,35 @@ def criar_app(
         )
 
     @app.post("/predict")
-    def predict(pedido: Pedido) -> dict:
+    def predict(pedido: Pedido, request: Request) -> dict:
+        ctx = contexto(request)
         try:
-            return prever(pedido)
+            resposta = prever(pedido)
         except FalhaError as falha:
+            registrar_falha(pedido, falha, ctx)
             raise falha.http() from falha
+        registrar(resposta, ctx)
+        return resposta
 
     @app.post("/predict/lote")
-    def predict_lote(lote: Lote) -> dict:
+    def predict_lote(lote: Lote, request: Request) -> dict:
         """Um resultado por pedido, na ordem; a resposta é sempre 200 e cada
         item traz o status que o /predict daria."""
+        inicio = time.monotonic()
+        ctx = contexto(request)
         resultados = []
+        por_liga: Counter[str] = Counter()
+        falhas: Counter[str] = Counter()
         for pedido in lote.pedidos:
             item = {"match_id": pedido.match_id, "event_id": pedido.event_id}
             try:
-                item |= {
-                    "status": 200,
-                    "predicao": prever(pedido),
-                    "motivo": None,
-                }
+                resposta = prever(pedido)
+                registrar(resposta, ctx)
+                por_liga[resposta["league_id"]] += 1
+                item |= {"status": 200, "predicao": resposta, "motivo": None}
             except FalhaError as falha:
+                registrar_falha(pedido, falha, ctx)
+                falhas[falha.motivo] += 1
                 item |= {
                     "status": falha.status,
                     "predicao": None,
@@ -226,12 +299,29 @@ def criar_app(
             except Exception:
                 # Um pedido quebrado não derruba o lote inteiro
                 log.exception("%s: erro inesperado", pedido.match_id)
+                falhas["erro_interno"] += 1
                 item |= {
                     "status": 500,
                     "predicao": None,
                     "motivo": "erro_interno",
                 }
             resultados.append(item)
+        log.info(
+            "lote: %d pedidos, %d predições",
+            len(lote.pedidos),
+            sum(por_liga.values()),
+            extra={
+                "campos": {
+                    "evento": "lote",
+                    "pedidos": len(lote.pedidos),
+                    "predicoes": sum(por_liga.values()),
+                    "por_liga": dict(por_liga),
+                    "falhas": dict(falhas),
+                    "duracao_ms": round((time.monotonic() - inicio) * 1000),
+                    **ctx,
+                }
+            },
+        )
         return {"resultados": resultados}
 
     return app

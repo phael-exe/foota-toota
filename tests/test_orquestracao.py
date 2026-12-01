@@ -278,3 +278,77 @@ def test_aviso_sem_versao_anterior_ou_sem_mudanca():
     assert "silver/matches: 10" in publicacao.resumo_aviso(None, novo, "u")
     igual = publicacao.resumo_aviso(novo, novo, "u")
     assert "nenhuma tabela mudou de tamanho" in igual
+
+
+def test_coletor_e_replay_cobrem_toda_liga_com_modelo_na_api():
+    # O coletor ao vivo publica as competições que a API sabe prever, e o
+    # replay confere o split do treino na fatia da gold da mesma liga
+    from foota.config import COMPETICOES_AO_VIVO, LIGAS_AO_VIVO, TABELA_SPLIT
+
+    sys.path.insert(0, str(DAGS.parent.parent / "modelo"))
+    import api
+
+    codigos = {liga.competicao: liga for liga in api.LIGAS.values()}
+    assert set(COMPETICOES_AO_VIVO) == set(codigos)
+    assert set(TABELA_SPLIT) == set(codigos)
+    assert set(LIGAS_AO_VIVO) == set(api.LIGAS)
+    for codigo, liga in codigos.items():
+        fatia = liga.gold.removeprefix("gold/match_features_")
+        fatia = fatia.removesuffix(".parquet")
+        assert TABELA_SPLIT[codigo] == f"gold.match_training_{fatia}"
+
+
+# --- janela do streaming ----------------------------------------------------
+
+
+def test_janela_abre_uma_hora_antes_e_fecha_tres_horas_depois_do_inicio():
+    from foota import janela
+
+    inicio = datetime(2026, 12, 2, 22, 0, tzinfo=UTC)
+    antes, depois = timedelta(hours=1), timedelta(hours=3)
+
+    assert not janela.aberta([inicio], inicio - antes - timedelta(minutes=1))
+    assert janela.aberta([inicio], inicio - antes)
+    assert janela.aberta([inicio], inicio + depois)
+    assert not janela.aberta([inicio], inicio + depois + timedelta(minutes=1))
+    assert not janela.aberta([], inicio)
+    # qualquer jogo basta
+    outro = inicio + timedelta(hours=5)
+    assert janela.aberta([inicio, outro], outro)
+
+
+@pytest.mark.parametrize(
+    ("aberta", "ligado_por", "acao"),
+    [
+        (True, None, "ligar"),
+        (True, "janela", "nada"),
+        (True, "manual", "nada"),
+        (False, "janela", "desligar"),
+        # quem ligou à mão (a demo, um replay) desliga à mão
+        (False, "manual", "nada"),
+        (False, None, "nada"),
+    ],
+)
+def test_acao_da_janela(aberta, ligado_por, acao):
+    from foota import janela
+
+    assert janela.acao(aberta, ligado_por) == acao
+
+
+def test_job_sem_rotulo_conta_como_ligado_a_mao():
+    from foota import janela
+
+    assert janela.ligado_por({"projeto": "foota-toota"}) == "manual"
+    assert janela.ligado_por({"ligado_por": "janela"}) == "janela"
+
+
+def test_consulta_da_janela_olha_jogos_nao_encerrados_das_ligas_ao_vivo():
+    from foota import janela
+
+    sql = janela.consulta_inicios()
+    assert "`pdm-bia-505511.gold.partidas_atual`" in sql
+    assert "league_id IN UNNEST(@ligas)" in sql
+    assert "status IN ('scheduled', 'in_play')" in sql
+    # a consulta traz uma folga; a janela exata é a de foota.janela
+    folga = timedelta(hours=6)
+    assert max(janela.ANTES, janela.DEPOIS) < folga

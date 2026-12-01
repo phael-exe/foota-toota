@@ -1,0 +1,42 @@
+[project]
+name = "soccer-hub-agents"
+version = "0.0.0"
+description = "Os agentes do chat: LangGraph com o Claude, lendo os dados só pelas ferramentas do MCP."
+requires-python = "==3.12.*"
+dependencies = [
+    "ag-ui-protocol==1.0.0",
+    "anthropic==1.17.0",
+    "fastapi==0.143.2",
+    "fastmcp==4.1.4",
+    "httpx2==2.13.1",
+    "langchain==1.4.7",
+    "langchain-anthropic==1.7.7",
+    "langchain-core==1.7.3",
+    "langchain-openai==1.7.3",
+    "langgraph==1.2.18",
+    "openai==3.51.0",
+    "pydantic==2.14.1",
+    "soccer-hub-logs",
+    "structlog==26.1.0",
+    "uvicorn[standard]==0.54.0",
+]
+
+[tool.uv.sources]
+soccer-hub-logs = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "soccer_hub_agents"
+
+[tool.pyright]
+include = ["src", "tests", "evals"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib -p no:langsmith_plugin"
+pythonpath = ["."]

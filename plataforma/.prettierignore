@@ -1,0 +1,17 @@
+pnpm-lock.yaml
+uv.lock
+**/node_modules
+**/.venv
+**/.next
+**/.next-e2e
+**/.turbo
+**/src/generated
+design-system/tokens
+design-system/src/lib/escalas.ts
+design-system/reference
+.context
+CLAUDE.local.md
+test-results
+playwright-report
+**/.terraform
+apps/api/amostra

@@ -99,9 +99,21 @@ cd "$root/sql"
     01_bronze/45_create_table_football_data_uk_epl_historico.sql \
     01_bronze/24_create_external_table_news_rss.sql \
     01_bronze/25_create_table_news_rss.sql \
+    01_bronze/46_create_external_table_bbd_matches_recent.sql \
+    01_bronze/47_create_table_bbd_matches_recent.sql \
+    01_bronze/48_create_external_table_bbd_player_match_stats.sql \
+    01_bronze/49_create_table_bbd_player_match_stats.sql \
+    01_bronze/50_create_external_table_fdorg_squads.sql \
+    01_bronze/51_create_table_fdorg_squads.sql \
+    01_bronze/52_create_external_table_fdorg_scorers.sql \
+    01_bronze/53_create_table_fdorg_scorers.sql \
+    01_bronze/54_create_external_table_fpl_season_players.sql \
+    01_bronze/55_create_table_fpl_season_players.sql \
     02_silver 03_silver_checks 04_gold 05_gold_checks \
+    10_stream/08_create_view_partidas_ids.sql \
     10_stream/09a_create_table_predicoes_lote.sql \
     10_stream/10_create_view_predicoes.sql \
+    10_stream/11_create_view_predicoes_avaliadas.sql \
     10_stream/12_create_view_predicoes_publicas.sql
 
 echo "=== exportação pública"

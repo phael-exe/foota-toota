@@ -4,8 +4,10 @@
 #   - o firewall do SSH pelo IAP, por onde passam o deploy e o túnel da interface;
 #   - com ALERTA_EMAIL no .env, o canal de e-mail e a política de alerta sobre o log
 #     foota-toota-alertas. Sem ALERTA_EMAIL, as falhas ficam no Cloud Logging e na interface;
-#   - com AVISO_EMAILS (ou só ALERTA_EMAIL), a política que avisa o time por e-mail quando o
+#   - com AVISO_EMAILS (ou só ALERTA_EMAIL), a política que avisaria o time por e-mail quando o
 #     batch_diario publica dados novos e a plataforma já os carregou (log foota-toota-avisos).
+#     Ela nasce desligada ("enabled": false em aviso.json): o aviso fica só no log. Para
+#     religar, troque para true e rode de novo.
 #
 #   orquestracao/infra.sh
 set -euo pipefail
@@ -108,7 +110,7 @@ if [ -n "$destinos" ]; then
     done
     lista="$(IFS=,; echo "${canais[*]}")"
     politica aviso.json "foota-toota: dados atualizados" "[$lista]"
-    echo "aviso para ${#canais[@]} endereço(s)"
+    echo "aviso para ${#canais[@]} endereço(s), desligado em aviso.json (fica no log)"
 else
     echo "aviso: sem AVISO_EMAILS nem ALERTA_EMAIL; o aviso fica só no log foota-toota-avisos" >&2
 fi

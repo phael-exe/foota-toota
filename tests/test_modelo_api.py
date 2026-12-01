@@ -73,6 +73,23 @@ class Relogio:
         return self.t
 
 
+class StubEstimador:
+    def __init__(
+        self,
+        classes_: tuple[str, ...],
+        n_features_in_: int,
+        probs: tuple[float, ...],
+    ) -> None:
+        self.classes_ = classes_
+        self.n_features_in_ = n_features_in_
+        self.probs = list(probs)
+        self.entradas: list = []
+
+    def predict_proba(self, x):
+        self.entradas.append(x)
+        return [list(self.probs) for _ in x]
+
+
 class ModeloFalso:
     classes_ = ("away", "draw", "home")  # ordem alfabética, como no sklearn
     n_features_in_ = 15
@@ -611,3 +628,299 @@ def test_registry_lento_numa_liga_nao_trava_as_outras(fonte):
     fio.join(5)
 
     assert resultado, "EPL ficou esperando o Registry da BSA"
+
+
+# --- estimador composto -----------------------------------------------------
+
+
+def test_composto_roteia_por_presenca_das_obrigatorias_e_alinha_classes():
+    com = StubEstimador(("away", "draw", "home"), 3, (0.1, 0.2, 0.7))
+    sem = StubEstimador(("home", "draw", "away"), 1, (0.5, 0.3, 0.2))
+    composto = api.Composto(
+        com,
+        ("elo_diff", "odds_p_home", "odds_p_away"),
+        sem,
+        ("elo_diff",),
+    )
+
+    assert composto.features == ("elo_diff", "odds_p_home", "odds_p_away")
+    assert composto.obrigatorias == ("odds_p_home", "odds_p_away")
+    assert api.validar(composto, composto.features) is composto
+
+    probas = composto.predict_proba(
+        [
+            [1.0, 0.5, 0.2],
+            [2.0, float("nan"), 0.3],
+            [3.0, 0.4, float("nan")],
+            [4.0, 0.6, 0.1],
+        ]
+    )
+
+    assert probas == [
+        [0.1, 0.2, 0.7],
+        [0.2, 0.3, 0.5],
+        [0.2, 0.3, 0.5],
+        [0.1, 0.2, 0.7],
+    ]
+    assert com.entradas == [[[1.0, 0.5, 0.2], [4.0, 0.6, 0.1]]]
+    assert sem.entradas == [[[2.0], [3.0]]]
+    assert composto.predict_proba([]) == []
+
+
+def test_composto_valida_parametros_e_largura():
+    a = StubEstimador(("away", "draw", "home"), 1, (0.2, 0.3, 0.5))
+    b = StubEstimador(("away", "draw", "home"), 1, (0.3, 0.3, 0.4))
+
+    with pytest.raises(ValueError, match="obrigatória"):
+        api.Composto(a, ("elo_diff",), b, ("elo_diff",))
+
+    with pytest.raises(ValueError, match="features_com"):
+        api.Composto(
+            a, ("elo_diff",), b, ("elo_diff",), obrigatorias=("odds_p_home",)
+        )
+
+    com = StubEstimador(("away", "draw", "home"), 2, (0.2, 0.3, 0.5))
+    composto = api.Composto(com, ("elo_diff", "odds_p_home"), b, ("elo_diff",))
+
+    with pytest.raises(ValueError, match="esperava 2"):
+        composto.predict_proba([[1.0]])
+
+    with pytest.raises(api.SemModeloError):
+        api.validar(composto, ("odds_p_home", "elo_diff"))
+
+
+def test_composto_sobrevive_a_joblib_e_funciona_na_api(tmp_path):
+    import joblib
+
+    features_com = (
+        "elo_diff",
+        "odds_p_home",
+        "odds_p_draw",
+        "odds_p_away",
+    )
+    features_sem = ("elo_diff",)
+    com = StubEstimador(("away", "draw", "home"), 4, (0.1, 0.2, 0.7))
+    sem = StubEstimador(("away", "draw", "home"), 1, (0.2, 0.3, 0.5))
+    composto = api.Composto(com, features_com, sem, features_sem)
+
+    pasta = tmp_path / BSA.modelo
+    pasta.mkdir()
+    joblib.dump(composto, pasta / "model.joblib")
+    (pasta / "features.json").write_text(json.dumps(list(composto.features)))
+
+    linhas = [
+        linha(
+            "fdorg_com",
+            elo_diff=40.0,
+            odds_p_home=0.6,
+            odds_p_draw=0.25,
+            odds_p_away=0.15,
+        ),
+        linha(
+            "fdorg_sem",
+            elo_diff=40.0,
+            odds_p_home=None,
+            odds_p_draw=None,
+            odds_p_away=None,
+        ),
+    ]
+    app = api.criar_app(
+        api.Config(),
+        features={BSA.league_id: Loja(linhas).features},
+        modelos=api.Modelos(api.PastaLocal(str(tmp_path)), 600.0),
+        relogio=lambda: AGORA,
+    )
+    client = TestClient(app)
+
+    r_com = client.post("/predict", json={"match_id": "fdorg_com"}).json()
+    r_sem = client.post("/predict", json={"match_id": "fdorg_sem"}).json()
+    r_sim = client.post(
+        "/predict",
+        json={
+            "match_id": "simulada",
+            "league_id": BSA.league_id,
+            "features": {"elo_diff": 40.0},
+        },
+    ).json()
+
+    assert r_com["prob_home"] == 0.7
+    assert r_sem["prob_home"] == 0.5
+    assert r_sim["prob_home"] == 0.5
+
+
+# --- logs no Cloud Logging --------------------------------------------------
+
+
+def _jwt(email: str | None) -> str:
+    import base64
+
+    def b64(dado: dict) -> str:
+        texto = json.dumps(dado).encode()
+        return base64.urlsafe_b64encode(texto).decode().rstrip("=")
+
+    carga = {"aud": "https://modelo-api"} | ({"email": email} if email else {})
+    return f"{b64({'alg': 'RS256'})}.{b64(carga)}.assinatura"
+
+
+def _registros(caplog, evento: str) -> list[dict]:
+    return [
+        r.campos
+        for r in caplog.records
+        if getattr(r, "campos", {}).get("evento") == evento
+    ]
+
+
+def test_predicao_vira_log_com_liga_modelo_e_quem_pediu(fonte, caplog):
+    caplog.set_level("INFO", logger="modelo")
+    app = api.criar_app(
+        api.Config(projeto="p"),
+        features={BSA.league_id: Loja().features},
+        modelos=api.Modelos(fonte, 600.0),
+        relogio=lambda: AGORA,
+    )
+    conta = "dataflow@p.iam.gserviceaccount.com"
+
+    corpo = (
+        TestClient(app)
+        .post(
+            "/predict",
+            json={"match_id": "fdorg_555047"},
+            headers={
+                "Authorization": f"Bearer {_jwt(conta)}",
+                "X-Origem": "dataflow",
+                "X-Cloud-Trace-Context": "abc123/1;o=1",
+            },
+        )
+        .json()
+    )
+
+    [registro] = _registros(caplog, "predicao")
+    assert registro["liga"] == "brasileirao_serie_a"
+    assert registro["match_id"] == "fdorg_555047"
+    assert registro["prediction_id"] == corpo["prediction_id"]
+    assert registro["modelo"] == "boosted_tree_brasileirao"
+    assert registro["versao"] == "3"
+    probs = (
+        registro["prob_home"],
+        registro["prob_draw"],
+        registro["prob_away"],
+    )
+    assert probs == (0.5, 0.3, 0.2)
+    assert registro["resultado_previsto"] == "home"
+    assert registro["solicitante"] == conta
+    assert registro["origem"] == "dataflow"
+    # o log da predição aparece dentro da requisição no Logs Explorer
+    trace = registro["logging.googleapis.com/trace"]
+    assert trace == "projects/p/traces/abc123"
+
+
+def test_predicao_sem_token_legivel_ainda_responde_e_registra(cliente, caplog):
+    caplog.set_level("INFO", logger="modelo")
+    for cabecalho in ({}, {"Authorization": "Bearer lixo"}, None):
+        resp = cliente.post(
+            "/predict",
+            json={"match_id": "fdorg_555047"},
+            headers=cabecalho
+            if cabecalho is not None
+            else {"Authorization": f"Bearer {_jwt(None)}"},
+        )
+        assert resp.status_code == 200
+    registros = _registros(caplog, "predicao")
+    assert [r["solicitante"] for r in registros] == [None, None, None]
+    assert [r["origem"] for r in registros] == [None, None, None]
+
+
+def test_falha_vira_log_com_o_motivo(cliente, caplog):
+    caplog.set_level("INFO", logger="modelo")
+
+    cliente.post("/predict", json={"match_id": "fdorg_1"})
+
+    [registro] = _registros(caplog, "predicao_falhou")
+    assert registro["match_id"] == "fdorg_1"
+    assert registro["motivo"] == "fora_da_gold"
+    assert registro["status"] == 404
+    [falha] = [r for r in caplog.records if hasattr(r, "campos")]
+    assert falha.levelname == "WARNING"
+
+
+def test_lote_registra_cada_predicao_e_um_resumo(cliente, caplog):
+    caplog.set_level("INFO", logger="modelo")
+
+    cliente.post(
+        "/predict/lote",
+        json={
+            "pedidos": [{"match_id": "fdorg_555047"}, {"match_id": "fdorg_1"}]
+        },
+        headers={"X-Origem": "repredicao_diaria"},
+    )
+
+    assert len(_registros(caplog, "predicao")) == 1
+    assert len(_registros(caplog, "predicao_falhou")) == 1
+    [resumo] = _registros(caplog, "lote")
+    assert resumo["pedidos"] == 2
+    assert resumo["predicoes"] == 1
+    assert resumo["por_liga"] == {"brasileirao_serie_a": 1}
+    assert resumo["falhas"] == {"fora_da_gold": 1}
+    assert resumo["origem"] == "repredicao_diaria"
+    assert resumo["duracao_ms"] >= 0
+
+
+def test_log_json_tem_severidade_mensagem_e_os_campos():
+    import logging
+
+    registro = logging.LogRecord(
+        "modelo", logging.WARNING, __file__, 1, "sem predição %s", ("x",), None
+    )
+    registro.campos = {"evento": "predicao_falhou", "motivo": "fora_da_gold"}
+
+    saida = json.loads(api.LogJson().format(registro))
+
+    assert saida["severity"] == "WARNING"
+    assert saida["message"] == "sem predição x"
+    assert saida["evento"] == "predicao_falhou"
+    assert saida["motivo"] == "fora_da_gold"
+
+
+def test_log_json_leva_o_erro_junto():
+    import logging
+
+    try:
+        raise ValueError("quebrou")
+    except ValueError:
+        import sys as _sys
+
+        registro = logging.LogRecord(
+            "modelo", logging.ERROR, __file__, 1, "erro", (), _sys.exc_info()
+        )
+
+    saida = json.loads(api.LogJson().format(registro))
+
+    assert saida["severity"] == "ERROR"
+    assert "ValueError: quebrou" in saida["message"]
+
+
+def test_no_cloud_run_o_log_sai_em_json_e_na_maquina_em_texto():
+    assert isinstance(api.saida_de_log(nuvem=True).formatter, api.LogJson)
+    local = api.saida_de_log(nuvem=False).formatter
+    assert local is not None and not isinstance(local, api.LogJson)
+
+
+def test_quem_pediu_sai_do_token_como_o_cloud_run_entrega():
+    # O Cloud Run repassa o token com o esquema em minúsculas e a assinatura
+    # trocada (conferido num serviço de teste); com X-Serverless-Authorization
+    # ele chega nesse cabeçalho no lugar do Authorization
+    conta = "airflow-orquestrador@p.iam.gserviceaccount.com"
+    cabecalho, carga, _ = _jwt(conta).split(".")
+    entregue = f"bearer {cabecalho}.{carga}.SIGNATURE_REMOVED_BY_GOOGLE"
+
+    assert api.solicitante(entregue) == conta
+    assert api.solicitante(f"Bearer {cabecalho}.{carga}.x") == conta
+    assert api.solicitante("Basic dXN1YXJpbzpzZW5oYQ==") is None
+
+
+def test_toda_liga_acha_o_jogo_do_replay_pelo_bronze_do_football_data_org():
+    # O replay traz ids fdorg_ de jogos que a gold guarda com o id de outra
+    # fonte; o de-para de clubes sai do bronze público de cada competição
+    for liga in api.LIGAS.values():
+        caminho = f"competition={liga.competicao}/matches.jsonl"
+        assert liga.bronze_fdorg == f"bronze/football_data_org/{caminho}"

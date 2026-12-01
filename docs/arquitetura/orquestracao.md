@@ -1,8 +1,8 @@
 # Orquestração
 
 O Airflow aciona as peças que já existem: os Cloud Run Jobs (coletor, replay,
-notícias e a atualização do batch), o job de streaming no Dataflow e a escala da
-API do modelo. Ele não
+notícias, estatísticas, a atualização do batch e o retreino dos modelos), o job
+de streaming no Dataflow e a escala da API do modelo. Ele não
 processa dados. O trabalho fica nos serviços, e o Airflow decide quando cada um
 roda e confere se deu certo.
 
@@ -24,12 +24,15 @@ roda e confere se deu certo.
 
 | DAG | Quando | O que faz | O que é falha |
 | --- | --- | --- | --- |
-| `coleta_ao_vivo` | a cada 5 min | Executa o Job `foota-toota-coletor` em modo `live` para Brasileirão e Premier League | Execução do Job com erro. Não há nova tentativa: a próxima execução, 5 min depois, faz esse papel |
+| `coleta_ao_vivo` | a cada 5 min | Executa o Job `foota-toota-coletor` em modo `live` para as 9 competições com modelo (`COMPETICOES` em `foota/config.py`): 9 chamadas ao Football-Data.org, dentro das 10 por minuto do plano gratuito | Execução do Job com erro. Não há nova tentativa: a próxima execução, 5 min depois, faz esse papel |
+| `streaming_janela` | a cada 15 min | Lê em `gold.partidas_atual` o início dos jogos não encerrados dessas ligas. Janela aberta (um jogo começa em até 1 h ou começou há menos de 3 h) e nenhum job: sobe o Dataflow com o rótulo `ligado_por=janela` e deixa 1 instância quente na API. Janela fechada e o job é da janela: drena e volta a API para 0 | Erro ao consultar, lançar, drenar ou mudar a escala |
 | `coleta_noticias` | 06:00 UTC | Executa o Job `foota-toota-news-job` (notícias para o bronze) | Execução do Job com erro, depois de 1 nova tentativa |
-| `batch_diario` | 09:00 UTC | Executa o Job `foota-toota-batch`, que atualiza o batch e reexporta o bucket público. Depois espera a plataforma carregar a versão nova e avisa o time por e-mail | Job com erro (sem nova tentativa: a coleta gasta a cota do Football-Data.org), manifesto na mesma versão depois do job, ou a plataforma sem a versão nova em 60 min |
+| `stats_diario` | 07:00 UTC | Executa o Job `foota-toota-stats-job`: coleta estatísticas de times e jogadores (Big Balls Data Top-5 incremental, Football-Data.org elencos/artilheiros das 10 ligas e FPL), reconstrói silver/gold de estatísticas e reexporta o bucket | Job com erro (sem nova tentativa, para preservar as cotas das APIs) |
+| `batch_diario` | 09:00 UTC | Executa o Job `foota-toota-batch`, que atualiza o batch e reexporta o bucket público. Depois espera a plataforma carregar a versão nova e registra o aviso no log | Job com erro (sem nova tentativa: a coleta gasta a cota do Football-Data.org), manifesto na mesma versão depois do job, ou a plataforma sem a versão nova em 60 min |
+| `treino_semanal` | segunda 10:00 UTC | Executa o Job `foota-toota-treino` (`modelo/treinar.py`): treina as 9 ligas, promove no Model Registry só a versão que bate o "sempre mandante", as frequências e o campeão atual, com e sem odds, e grava cada liga no Vertex AI Experiments | Job com erro. Liga reprovada não é falha: é um resultado previsto, e fica no Experiments |
 | `disparar_eventos` | manual | Gera os eventos da demo: executa o coletor em modo `replay` com competição, temporada, rodadas e intervalo como parâmetros | Temporada dentro de TRAIN/EVAL do modelo, rodadas malformadas ou rodada sem partidas no bronze |
 | `saude` | a cada 15 min | Confere a API (`/health`), as execuções dos Jobs, o job do Dataflow e o atraso entre evento e predição | Qualquer uma das checagens abaixo |
-| `dataflow_liga_desliga` | manual | `ligar`: sobe o streaming pelo Flex Template e deixa a API com 1 instância quente. `desligar`: drena o job e volta a API para 0 | Erro ao lançar, drenar ou mudar a escala |
+| `dataflow_liga_desliga` | manual | `ligar`: sobe o streaming pelo Flex Template (rótulo `ligado_por=manual`) e deixa a API com 1 instância quente. `desligar`: drena o job e volta a API para 0. A janela nunca desliga um job ligado aqui | Erro ao lançar, drenar ou mudar a escala |
 
 ### `disparar_eventos` só aceita dados fora da amostra
 
@@ -42,7 +45,7 @@ ela. Assim o acerto mostrado no replay nunca vem de partidas que o modelo viu no
 | Task | Checa | Falha quando |
 | --- | --- | --- |
 | `api_modelo` | `GET /health` da API privada, com ID token, timeout de 60 s (cobre o cold start) | Status diferente de 200 ou nenhuma liga carregada. Liga sem campeão não é falha: é um estado previsto |
-| `jobs_cloud_run` | Execuções recentes do coletor e das notícias | Alguma execução falhou nos últimos 30 min, mesmo que outra tenha passado depois |
+| `jobs_cloud_run` | Execuções recentes do coletor, notícias, estatísticas, batch e retreino | Alguma execução falhou nos últimos 30 min, mesmo que outra tenha passado depois |
 | `dataflow` | O job mais recente do streaming | O job falhou nos últimos 30 min. Drenado ou cancelado não é falha: é o estado normal fora das janelas de jogo |
 | `atraso_predicao` | Com o job rodando, eventos de jogo agendado ainda sem saída do Dataflow ([consulta](../../orquestracao/dags/foota/sql/eventos_sem_predicao.sql)) | Algum evento espera há mais de 10 min. Com o job desligado, a task é pulada: os eventos esperam na assinatura de propósito |
 | `exportacao_publica` | O `exported_at` do `_manifest.json` público | O bucket que a plataforma lê está há mais de 36 h sem exportação |
@@ -61,12 +64,35 @@ arquivos no lugar. A plataforma carrega 12 arquivos (`TABELAS_PLATAFORMA` em
 | `atualizar` | Executa o Job `foota-toota-batch` ([`scripts/atualizar_partidas.sh`](../../scripts/atualizar_partidas.sh)). Ele começa prevendo de novo os jogos dos próximos 7 dias com a gold da véspera (`scripts/repredizer.py`, em `stream.predicoes_lote`). Depois faz a coleta do Football-Data.org e do Football-Data.co.uk (com as odds dos próximos jogos), leva as notícias do bucket para o bronze, reconstrói silver e gold com as checagens e exporta. Uma checagem que falha para o job antes da exportação, e a plataforma continua com a versão anterior |
 | `versao_nova` | Confere que o manifesto mudou de versão |
 | `plataforma_carregou` | Sensor: a cada 2 min, pergunta a versão a `GET /api/futebol/versao` da plataforma, até ela ser a nova. A própria consulta é a requisição que faz a plataforma reler o manifesto |
-| `avisar_time` | Grava no log `foota-toota-avisos` o que mudou (linhas por tabela que a plataforma lê), e a política "foota-toota: dados atualizados" manda o e-mail para `AVISO_EMAILS` |
+| `avisar_time` | Grava no log `foota-toota-avisos` o que mudou (linhas por tabela que a plataforma lê). O e-mail desse aviso está desligado (veja abaixo) |
 
 As predições vão para a plataforma por `gold.predicoes_publicas`, com uma por jogo e no
-`match_id` da silver. O stream prevê com o id do Football-Data.org, mas a silver pode guardar o
-jogo encerrado com o id de outra fonte. A view acha o jogo de novo por (liga, temporada,
-mandante, visitante).
+`match_id` da silver. A predição guarda o id que o jogo tinha quando foi feita (`fdorg_` para um
+jogo por jogar), mas a silver pode guardar o jogo encerrado com o id de outra fonte. A view
+`gold.partidas_ids` leva qualquer id, do batch (`silver.match_sources`) ou do stream, ao id da
+silver, e `gold.predicoes_avaliadas` usa o mesmo de-para para achar o resultado.
+
+## Observabilidade
+
+A API do modelo grava uma linha JSON por predição no Cloud Logging (`modelo/api/registro.py`):
+liga, partida, `prediction_id`, modelo e versão, probabilidades, quem pediu (o e-mail do token,
+que o Cloud Run repassa sem a assinatura) e a origem declarada no `X-Origem` (`dataflow` no
+streaming, `repredicao_diaria` no batch). Pedido sem predição vira `WARNING` com o motivo, e cada
+lote ganha uma linha de resumo. O trace da requisição vai junto: no Logs Explorer, as predições
+aparecem dentro da chamada que as pediu.
+
+`orquestracao/observabilidade.sh` (idempotente) cria as métricas de log `foota_predicoes` (por
+liga, versão, origem e conta) e `foota_predicoes_falhas` (por motivo) e o painel
+**foota-toota: pipeline e modelo** no Cloud Monitoring, com predições por liga e por origem,
+falhas por motivo, requisições e latência p95 da API, eventos esperando o Dataflow na assinatura,
+execuções dos Cloud Run Jobs, atraso do streaming e as últimas linhas de log de predição.
+
+```bash
+# as predições de uma liga na última hora
+gcloud logging read 'resource.labels.service_name="modelo-api" AND jsonPayload.evento="predicao"
+    AND jsonPayload.liga="serie_a"' --project=pdm-bia-505511 --freshness=1h \
+    --format='value(timestamp,jsonPayload.message,jsonPayload.solicitante,jsonPayload.origem)'
+```
 
 ## Alertas e avisos
 
@@ -80,10 +106,16 @@ gcloud logging read 'logName="projects/pdm-bia-505511/logs/foota-toota-alertas"'
     --project=pdm-bia-505511 --limit=5 --format='value(timestamp,jsonPayload.mensagem)'
 ```
 
-O aviso de dados novos vai para outra lista. O `batch_diario` grava uma entrada `NOTICE` no log
-`foota-toota-avisos`, e a política "foota-toota: dados atualizados" manda o e-mail para os
-endereços de `AVISO_EMAILS`, separados por vírgula (sem eles, para o `ALERTA_EMAIL`). O e-mail
-diz a versão, a data da exportação e quantas linhas cada tabela da plataforma ganhou.
+O aviso de dados novos fica no log. O `batch_diario` grava uma entrada `NOTICE` no log
+`foota-toota-avisos` com a versão, a data da exportação e quantas linhas cada tabela da plataforma
+ganhou. A política "foota-toota: dados atualizados", que mandava isso por e-mail para
+`AVISO_EMAILS`, está desligada (`"enabled": false` em `orquestracao/aviso.json`): só as falhas
+viram e-mail. Para religar, troque para `true` e rode `orquestracao/infra.sh`.
+
+```bash
+gcloud logging read 'logName="projects/pdm-bia-505511/logs/foota-toota-avisos"' \
+    --project=pdm-bia-505511 --limit=3 --format='value(timestamp,jsonPayload.mensagem)'
+```
 
 ## Operação
 
@@ -91,6 +123,11 @@ diz a versão, a data da exportação e quantas linhas cada tabela da plataforma
 | --- | --- |
 | Service account, firewall, alerta e aviso (uma vez, ou para conferir) | `orquestracao/infra.sh` |
 | Publicar o Job `foota-toota-batch` e o agendamento de reserva | `batch/deploy_job.sh` |
+| Publicar o Job `foota-toota-stats-job` e o agendamento de reserva | `stats/deploy_job.sh` |
+| Publicar o Job de retreino `foota-toota-treino` | `treino/deploy_job.sh` |
+| Retreinar agora, fora do horário | `treino/deploy_job.sh rodar`, ou disparar o `treino_semanal` |
+| Métricas de log e o painel do Cloud Monitoring | `orquestracao/observabilidade.sh` |
+| Atualizar as estatísticas agora, fora do horário | `stats/deploy_job.sh rodar`, ou disparar o `stats_diario` |
 | Atualizar o batch e a plataforma agora, fora do horário | `batch/deploy_job.sh rodar`, ou disparar o `batch_diario` |
 | Criar a VM (uma vez) | `orquestracao/vm.sh criar` |
 | Publicar os DAGs e subir o Airflow | `orquestracao/vm.sh enviar` |
@@ -108,11 +145,12 @@ B do batch atualiza a plataforma, mas sem a conferência e sem o aviso.
 
 ## Roteiro de demonstração
 
-1. `dataflow_liga_desliga` com `ligar`: o job sobe em ~2 min e a API fica quente.
-2. `disparar_eventos` com uma rodada de TEST (por exemplo `BSA`, `2026`, `30`): o log da task
-   mostra cada evento publicado.
-3. No BigQuery, as predições chegam em `gold.predicoes` em 1 a 2 min. Depois que o replay publica
-   os resultados, `gold.predicoes_avaliadas` mostra os acertos.
+1. `dataflow_liga_desliga` com `ligar`: o job sobe em ~3 min e a API fica quente.
+2. `disparar_eventos` com uma rodada já jogada da temporada atual (por exemplo `BSA`, `2026`,
+   `36`, ou `SA`, `2026` e uma rodada da Serie A): o log da task mostra cada evento publicado.
+3. No BigQuery, as predições chegam em `gold.predicoes` em menos de 1 min. Depois que o replay
+   publica os resultados, `gold.predicoes_avaliadas` mostra os acertos. No Logs Explorer e no
+   painel, cada predição aparece com a liga, o modelo e `origem=dataflow`.
 4. Para provocar uma falha, execute o coletor com uma rodada que não existe
    (`gcloud run jobs execute foota-toota-coletor --args=python,producer.py,replay,--rodadas,99 ...`)
    e dispare o `saude`: `jobs_cloud_run` falha com o nome da execução, e o alerta chega.
@@ -121,5 +159,7 @@ B do batch atualiza a plataforma, mas sem a conferência e sem o aviso.
 ## Custos
 
 - A VM custa ~US$ 1,6 por dia ligada (e2-standard-2). Com `vm.sh parar` o custo cai para o disco.
-- O Dataflow cobra por hora enquanto roda: fica desligado fora das janelas de jogo e da demo.
-- A API com `min-instances=1` cobra a instância parada. O `desligar` volta para 0.
+- O Dataflow cobra por hora enquanto roda: o `streaming_janela` o liga só de 1 h antes de um jogo
+  até 3 h depois, e a demo o liga à mão.
+- A API com 1 instância mínima (no serviço, não na revisão) cobra a instância parada. Fora da
+  janela e no `desligar`, volta para 0.
