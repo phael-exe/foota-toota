@@ -1,0 +1,28 @@
+{
+  "name": "smart-soccer-hub",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.11.2",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "TURBO_TELEMETRY_DISABLED=1 turbo run dev",
+    "lint": "prettier --check . && TURBO_TELEMETRY_DISABLED=1 turbo run lint",
+    "typecheck": "TURBO_TELEMETRY_DISABLED=1 turbo run typecheck",
+    "test": "TURBO_TELEMETRY_DISABLED=1 turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "infra:up": "docker compose -f .devcontainer/docker-compose.yml up -d postgres",
+    "infra:down": "docker compose -f .devcontainer/docker-compose.yml stop postgres",
+    "generate": "TURBO_TELEMETRY_DISABLED=1 turbo run generate",
+    "build": "TURBO_TELEMETRY_DISABLED=1 turbo run build",
+    "test:e2e": "playwright test",
+    "test:e2e:install": "playwright install --with-deps chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "prettier": "3.9.10",
+    "turbo": "2.11.8"
+  }
+}

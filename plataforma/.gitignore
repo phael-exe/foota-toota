@@ -1,0 +1,85 @@
+# Contexto e instruções locais (não versionar)
+.context/
+CLAUDE.local.md
+
+# Segredos
+# env/<APP_ENV>.env é versionado (sem segredos); .env na raiz ou nos apps, não.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+*-sa.json
+*service-account*.json
+application_default_credentials.json
+
+# Node / pnpm
+node_modules/
+.pnpm-store/
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Turborepo
+.turbo/
+
+# Next.js
+.next/
+.next-e2e/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Vercel / builds
+.vercel/
+dist/
+build/
+
+# Testes (TS)
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.coverage
+.coverage.*
+htmlcov/
+
+# Promptfoo
+.promptfoo/
+promptfoo-output/
+
+# Ferramentas de IA (estado local)
+.claude/settings.local.json
+
+# Editores e SO
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+# O pacote Python dos logs dos serviços não é uma pasta de log.
+!packages/logs/
+
+# Terraform: o state fica no bucket; os providers baixados, na pasta .terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

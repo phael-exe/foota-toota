@@ -1,0 +1,19 @@
+{
+  "name": "@soccer-hub/api",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "dotenv --no-expand -e ../../.env -e ../../env/${APP_ENV:-local}.env -- uv run --locked --package soccer-hub-api python -m soccer_hub_api --reload",
+    "start": "dotenv --no-expand -e ../../.env -e ../../env/${APP_ENV:-local}.env -- uv run --locked --package soccer-hub-api python -m soccer_hub_api",
+    "lint": "uv run --locked ruff check . && uv run --locked ruff format --check .",
+    "typecheck": "uv run --locked --package soccer-hub-api pyright",
+    "test": "dotenv --no-expand -e ../../.env -e ../../env/local.env -- uv run --locked --package soccer-hub-api pytest",
+    "db:migrate": "dotenv --no-expand -e ../../.env -e ../../env/${APP_ENV:-local}.env -- uv run --locked --package soccer-hub-api alembic upgrade head",
+    "db:revision": "dotenv --no-expand -e ../../.env -e ../../env/${APP_ENV:-local}.env -- uv run --locked --package soccer-hub-api alembic revision",
+    "openapi": "uv run --locked --package soccer-hub-api python scripts/export_openapi.py"
+  },
+  "devDependencies": {
+    "dotenv-cli": "11.0.0",
+    "pyright": "1.1.414"
+  }
+}

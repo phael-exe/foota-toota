@@ -1,0 +1,13 @@
+{
+  "name": "@soccer-hub/domain",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "lint": "uv run --locked ruff check . && uv run --locked ruff format --check .",
+    "typecheck": "uv run --locked --package soccer-hub-domain pyright",
+    "test": "uv run --locked --package soccer-hub-domain pytest"
+  },
+  "devDependencies": {
+    "pyright": "1.1.414"
+  }
+}

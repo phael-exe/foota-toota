@@ -36,7 +36,7 @@ dev = [
 footatoota = "footatoota.__main__:main"
 
 [project.urls]
-Repository = "https://github.com/phael-exe/foota-toota"
+Repository = "https://github.com/phael-exe/smart-soccer-hub"
 
 [build-system]
 requires = ["hatchling"]
@@ -49,6 +49,7 @@ packages = ["src/footatoota"]
 target-version = "py312"
 line-length = 80
 src = ["src", "tests"]
+exclude = ["plataforma"]
 
 [tool.ruff.lint]
 select = [

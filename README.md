@@ -1,6 +1,6 @@
-# Foota Toota
+# Smart Soccer Hub (Foota Toota)
 
-Plataforma de informações para fãs de futebol. Reúne partidas, estatísticas,
+Plataforma de informações para fãs de futebol com chat de IA. Reúne partidas, estatísticas,
 odds, notícias, transferências e valores de mercado de 12 ligas desde 2003,
 organiza tudo em camadas medalhão no BigQuery, acompanha em tempo real as 9
 ligas com jogos futuros e prevê o resultado de cada partida com um modelo por
@@ -14,6 +14,7 @@ Cloud Logging, com a liga, o modelo e quem a pediu.
 [![Ruff][ruff-badge]][ruff]
 [![pre-commit][pre-commit-badge]][pre-commit]
 
+**Plataforma em produção:** <https://soccer-hub-web-259292887756.us-central1.run.app> (código em [`plataforma/`](plataforma/README.md))  
 **API do modelo em produção:** <https://modelo-api-6rohqft3pa-uc.a.run.app> (privada,
 [como chamar](#api-do-modelo))
 
@@ -481,6 +482,7 @@ do cliente aceitam o prefixo `PITCHSIDE_` e as da aplicação o prefixo
 
 | Caminho | Conteúdo |
 | --- | --- |
+| `plataforma/` | Monorepo da plataforma Smart Soccer Hub: `apps/web` (Next.js), `apps/api` (FastAPI), `apps/agents` (LangGraph + Claude), `apps/mcp` (servidor MCP), `design-system/` e `infra/` |
 | `scripts/` | Coleta do batch, atualização das partidas e exportação pública |
 | `sql/` | Camadas bronze, silver e gold, regras de qualidade e tabelas do stream |
 | `streaming/` | Coletor, pipeline Apache Beam, infraestrutura e deploy |
@@ -555,8 +557,8 @@ O Dataflow (Flex Template) e os DAGs na VM continuam com
 
 MIT. Ver [LICENSE](LICENSE).
 
-[ci]: https://github.com/phael-exe/foota-toota/actions/workflows/ci.yml
-[ci-badge]: https://github.com/phael-exe/foota-toota/actions/workflows/ci.yml/badge.svg
+[ci]: https://github.com/phael-exe/smart-soccer-hub/actions/workflows/ci.yml
+[ci-badge]: https://github.com/phael-exe/smart-soccer-hub/actions/workflows/ci.yml/badge.svg
 [fdorg]: https://www.football-data.org/client/register
 [gcloud]: https://cloud.google.com/sdk/docs/install
 [keys]: https://bigballsdata.com/dashboard/keys

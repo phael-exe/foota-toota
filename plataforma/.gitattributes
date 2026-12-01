@@ -1,0 +1,15 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+
+# Arquivos gerados: colapsados no diff do GitHub
+pnpm-lock.yaml linguist-generated=true -diff
+uv.lock linguist-generated=true -diff
+packages/api-client/src/generated/** linguist-generated=true

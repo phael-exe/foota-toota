@@ -1,0 +1,40 @@
+# Raiz virtual do uv workspace: não é um pacote, só junta os membros num único uv.lock e
+# concentra a configuração do ruff.
+
+[tool.uv]
+required-version = ">=0.13.1"
+
+[tool.uv.workspace]
+members = ["apps/agents", "apps/api", "apps/mcp", "packages/domain", "packages/logs"]
+
+[dependency-groups]
+dev = ["pytest==9.1.1", "ruff==0.17.1"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+# Os pacotes de cada membro: sem isso, o isort trata o código do próprio workspace como terceiro.
+src = ["apps/*/src", "packages/*/src"]
+
+[tool.ruff.lint]
+# S cobre o que o bandit pegaria; TID251 guarda as fronteiras de import.
+select = ["E", "W", "F", "I", "PL", "B", "UP", "S", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"langgraph".msg = "Só a camada de agentes (apps/agents/.../agent/) importa o LangGraph."
+"langchain".msg = "Só a camada de agentes (apps/agents/.../agent/) importa o LangChain."
+"langchain_core".msg = "Só a camada de agentes (apps/agents/.../agent/) importa o LangChain."
+"langchain_anthropic".msg = "Só a camada de agentes (apps/agents/.../agent/) importa o LangChain."
+"langchain_openai".msg = "Só a camada de agentes (apps/agents/.../agent/) importa o LangChain."
+"langchain_community".msg = "Só a camada de agentes (apps/agents/.../agent/) importa o LangChain."
+"anthropic".msg = "Só a camada de agentes (apps/agents/.../agent/) chama o LLM."
+"openai".msg = "Só a camada de agentes (apps/agents/.../agent/) chama o LLM."
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "PLR2004"]
+# A camada de agentes é a única que importa o LangChain, o LangGraph e o SDK do Claude (ADR 0011).
+"apps/agents/src/soccer_hub_agents/agent/**" = ["TID251"]
+"apps/agents/tests/**" = ["S101", "S105", "S106", "PLR2004", "TID251"]
+# O SQL do DuckDB é montado de constantes do código e do destino da amostra.
+"apps/api/tests/futebol/test_cobertura_amostra.py" = ["S608"]
+"apps/api/scripts/gerar_amostra.py" = ["S608"]

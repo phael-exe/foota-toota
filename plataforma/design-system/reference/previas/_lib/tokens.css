@@ -1,0 +1,108 @@
+/* Smart Soccer Hub V2: gerado de tokens.json; edite o tokens.json, não este arquivo. */
+@font-face { font-family: 'Plus Jakarta Sans'; src: url(../../../fonts/PlusJakartaSans-Variable.woff2) format('woff2'); font-weight: 200 800; font-display: swap; }
+:root, [data-theme="dark"] {
+  --canvas: #030303;
+  --surface-sunken: #111111;
+  --surface: #141414;
+  --surface-2: #1a1a1a;
+  --surface-raised: #1f1f1f;
+  --line: #2b2b2b;
+  --line-strong: #3b3b3b;
+  --ink: #f4f4f4;
+  --ink-soft: #c5c5c3;
+  --ink-muted: #9e9f9b;
+  --ink-faint: #868682;
+  --accent: #dfff03;
+  --accent-700: #a7c701;
+  --accent-900: #495702;
+  --accent-edge: #030303;
+  --accent-ink: #dfff03;
+  --accent-wash: #141704;
+  --accent-soft: #262c0b;
+  --accent-line: #3e4517;
+  --accent-line-strong: #55620f;
+  --on-accent: #030303;
+  --on-ink: #030303;
+  --focus-ring: var(--accent-ink);
+  --danger: #ff3b5c;
+  --danger-ink: #ff3b5c;
+  --on-danger: #030303;
+  --danger-wash: #1f0508;
+  --danger-line: #5c1420;
+  --shadow-card: 0 0 0 rgba(0, 0, 0, 0);
+  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+[data-theme="light"] {
+  --canvas: #f3f3ef;
+  --surface-sunken: #e9e9e4;
+  --surface: #ffffff;
+  --surface-2: #e8e8e2;
+  --surface-raised: #ffffff;
+  --line: #e0e0da;
+  --line-strong: #c9c9c2;
+  --ink: #0b0b0a;
+  --ink-soft: #2e2e2c;
+  --ink-muted: #5b5b57;
+  --ink-faint: #64645f;
+  --accent: #dfff03;
+  --accent-700: #7a9400;
+  --accent-900: #495702;
+  --accent-edge: #6f8700;
+  --accent-ink: #4b5a00;
+  --accent-wash: #f2f8d2;
+  --accent-soft: #e5f1a2;
+  --accent-line: #bccf55;
+  --accent-line-strong: #93a824;
+  --on-accent: #030303;
+  --on-ink: #ffffff;
+  --focus-ring: var(--accent-ink);
+  --danger: #ff3b5c;
+  --danger-ink: #c4001f;
+  --on-danger: #030303;
+  --danger-wash: #fde7ea;
+  --danger-line: #f3a6b2;
+  --shadow-card: 0 1px 2px rgba(11, 11, 10, 0.05);
+  --shadow-float: 0 16px 40px rgba(11, 11, 10, 0.10);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --radius-pill: 999px;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.display-xl { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 88px; line-height: 96px; font-weight: 600; letter-spacing: -0.025em; }
+.display { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 56px; line-height: 56px; font-weight: 700; letter-spacing: -0.03em; }
+.title-xl { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 48px; line-height: 50px; font-weight: 600; letter-spacing: -0.05em; }
+.title-lg { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 32px; line-height: 36px; font-weight: 600; letter-spacing: -0.04em; }
+.title { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.title-sm { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 16px; line-height: 22px; font-weight: 500; letter-spacing: -0.01em; }
+.eyebrow { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; }
+.kicker { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px; line-height: 20px; font-weight: 700; letter-spacing: 0.14em; }
+.label { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.1em; }
+.tag { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.08em; }
+.index { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 12px; line-height: 16px; font-weight: 400; letter-spacing: 0.08em; }
+.quote { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 30px; line-height: 44px; font-weight: 400; letter-spacing: -0.01em; }
+.statement { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 22px; line-height: 36px; font-weight: 600; letter-spacing: 0.04em; }
+.body-lg { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 17px; line-height: 28px; font-weight: 400; letter-spacing: normal; }
+.body { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; line-height: 22px; font-weight: 400; letter-spacing: normal; }
+.body-sm { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 13px; line-height: 20px; font-weight: 400; letter-spacing: normal; }
+.caption { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 11px; line-height: 16px; font-weight: 400; letter-spacing: normal; }
+.button { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: normal; }
+.number-xl { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 88px; line-height: 88px; font-weight: 600; letter-spacing: -0.04em; }
+.number-lg { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 56px; line-height: 60px; font-weight: 600; letter-spacing: -0.03em; }
+.number { font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 32px; line-height: 36px; font-weight: 400; letter-spacing: -0.02em; }

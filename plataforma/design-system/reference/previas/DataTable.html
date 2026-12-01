@@ -1,0 +1,16 @@
+<!-- @dsCard group="Produto" height=470 width=1100 -->
+<!doctype html>
+<html lang="pt-BR">
+<head><link rel="stylesheet" href="_lib/tokens.css"><link rel="stylesheet" href="_lib/bundle.css"><script>document.documentElement.setAttribute('data-theme', new URLSearchParams(location.search).get('tema') || 'dark')</script><script src="_lib/react.production.min.js"></script><script src="_lib/react-dom.production.min.js"></script><script src="_lib/bundle.js"></script><meta charset="utf-8"><title>DataTable</title></head>
+<body>
+<div id="root" class="lm-pad"></div>
+<script>
+var S = window.BaseLima, h = React.createElement;
+var ARS={name:'Arsenal',code:'ARS',color:'#c8102e'}, CHE={name:'Chelsea',code:'CHE',color:'#034694'},
+LIV={name:'Liverpool',code:'LIV',color:'#a6192e'}, MCI={name:'Manchester City',code:'MCI',color:'#5b9bd5'},
+NEW={name:'Newcastle',code:'NEW',color:'#241f20'}, AVL={name:'Aston Villa',code:'AVL',color:'#670e36'};
+
+ReactDOM.createRoot(document.getElementById('root')).render(h(S.DataTable,{columns:[{key:'jogo',label:'Partida'},{key:'quando',label:'Quando'},{key:'st',label:'Status'},{key:'pred',label:'Mandante · empate · visitante'},{key:'acao',label:'',align:'right'}],rows:[[ARS,CHE,'Hoje, 12:30','Agendado',[0.44,0.27,0.29]],[LIV,MCI,'Ao vivo, 67 min','Ao vivo',[0.41,0.26,0.33]],[NEW,AVL,'Hoje, 14:00','Encerrado',[0.41,0.28,0.31]]].map(function(r){return {jogo:h('span',{className:'lm-row',style:{gap:8,whiteSpace:'nowrap'}},h(S.TeamBadge,{code:r[0].code,color:r[0].color,size:26}),h('span',{className:'body-sm lm-strong'},r[0].name+' × '+r[1].name),h(S.TeamBadge,{code:r[1].code,color:r[1].color,size:26})),quando:r[2],st:h(S.StatusChip,{tone:r[3]==='Ao vivo'?'solid':r[3]==='Encerrado'?'neutral':'outline',dot:r[3]==='Ao vivo'},r[3]),pred:r[4].map(function(v){return Math.round(v*100)+'%';}).join(' · '),acao:h(S.Button,{size:'sm',variant:'soft'},'Ver')};}),pagination:{page:1,total:38,perPage:10}}));
+</script>
+</body>
+</html>

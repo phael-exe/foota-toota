@@ -1,0 +1,121 @@
+#cloud-config
+# VM do Postgres do Smart Soccer Hub (Container-Optimized OS). Roda a cada boot.
+
+users:
+  # Usuário de serviço: no COS a raiz é só leitura, e o Docker precisa de um HOME gravável
+  # para guardar o login no Artifact Registry.
+  - name: cloudservice
+    uid: 2000
+
+write_files:
+  # Busca a senha no Secret Manager com a identidade da VM e grava num tmpfs (/run), que some
+  # quando a VM desliga: a senha nunca vai para o disco.
+  - path: /home/cloudservice/fetch-db-password.sh
+    permissions: "0755"
+    owner: root
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      METADATA=http://metadata.google.internal/computeMetadata/v1
+      TOKEN=$(curl -sf -H "Metadata-Flavor: Google" "$METADATA/instance/service-accounts/default/token" \
+        | tr -d '\n ' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
+      mkdir -p /run/pg && chmod 755 /run/pg
+      curl -sf -H "Authorization: Bearer $TOKEN" \
+        "https://secretmanager.googleapis.com/v1/projects/smart-soccer-hub/secrets/db-password/versions/latest:access" \
+        | tr -d '\n ' | sed -E 's/.*"data":"([^"]+)".*/\1/' | base64 -d > /run/pg/password
+      # 70 é o usuário postgres da imagem alpine: só ele lê o arquivo.
+      chown 70:70 /run/pg/password && chmod 400 /run/pg/password
+
+  - path: /etc/systemd/system/postgres.service
+    permissions: "0644"
+    owner: root
+    content: |
+      [Unit]
+      Description=Postgres do Smart Soccer Hub
+      Wants=gcr-online.target network-online.target
+      After=gcr-online.target network-online.target
+
+      [Service]
+      Environment="HOME=/home/cloudservice"
+      ExecStartPre=/usr/bin/docker-credential-gcr configure-docker --registries us-central1-docker.pkg.dev
+      ExecStartPre=/bin/bash /home/cloudservice/fetch-db-password.sh
+      ExecStartPre=-/usr/bin/docker rm -f postgres
+      ExecStart=/usr/bin/docker run --rm --name postgres \
+        -p 5432:5432 \
+        -v /mnt/disks/pgdata:/var/lib/postgresql \
+        -v /run/pg/password:/run/secrets/db-password:ro \
+        -e POSTGRES_USER=soccer_hub \
+        -e POSTGRES_DB=soccer_hub \
+        -e POSTGRES_PASSWORD_FILE=/run/secrets/db-password \
+        us-central1-docker.pkg.dev/smart-soccer-hub/soccer-hub/postgres:18.6-alpine \
+        -c shared_buffers=128MB -c max_connections=40
+      ExecStop=/usr/bin/docker stop postgres
+      Restart=always
+      RestartSec=5
+
+      [Install]
+      WantedBy=multi-user.target
+
+  # Backup: pg_dump no formato do próprio Postgres (-Fc, compactado), enviado ao bucket. A
+  # identidade da VM só pode criar objetos no bucket, nem ler nem apagar.
+  - path: /home/cloudservice/backup.sh
+    permissions: "0755"
+    owner: root
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      METADATA=http://metadata.google.internal/computeMetadata/v1
+      STAMP=$(date -u +%Y-%m-%dT%H%M%SZ)
+      FILE=/tmp/soccer_hub-$STAMP.dump
+      trap 'rm -f "$FILE"' EXIT
+      /usr/bin/docker exec postgres pg_dump -U soccer_hub -d soccer_hub -Fc > "$FILE"
+      TOKEN=$(curl -sf -H "Metadata-Flavor: Google" "$METADATA/instance/service-accounts/default/token" \
+        | tr -d '\n ' | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
+      curl -sf -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/octet-stream" \
+        --data-binary @"$FILE" \
+        "https://storage.googleapis.com/upload/storage/v1/b/smart-soccer-hub-backups/o?uploadType=media&name=soccer_hub/$STAMP.dump" \
+        > /dev/null
+      echo "backup enviado: soccer_hub/$STAMP.dump ($(stat -c %s "$FILE") bytes)"
+
+  - path: /etc/systemd/system/postgres-backup.service
+    permissions: "0644"
+    owner: root
+    content: |
+      [Unit]
+      Description=Backup diário do Postgres para o Cloud Storage
+      Requires=postgres.service
+      After=postgres.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/bin/bash /home/cloudservice/backup.sh
+
+  - path: /etc/systemd/system/postgres-backup.timer
+    permissions: "0644"
+    owner: root
+    content: |
+      [Unit]
+      Description=Agenda o backup diário do Postgres
+
+      [Timer]
+      # 06:00 UTC = 03:00 em Brasília. Persistent: se a VM estava desligada na hora, roda ao ligar.
+      OnCalendar=*-*-* 06:00:00 UTC
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+
+bootcmd:
+  # O disco de dados: formata só na primeira vez (quando ainda não tem sistema de arquivos) e
+  # monta a cada boot. O "pgdata" vem do device-name dado na criação da VM.
+  - |
+    DISK=/dev/disk/by-id/google-pgdata
+    blkid "$DISK" || mkfs.ext4 -m 0 -E lazy_itable_init=0,lazy_journal_init=0,discard "$DISK"
+    fsck.ext4 -p "$DISK" || true
+    mkdir -p /mnt/disks/pgdata
+    mountpoint -q /mnt/disks/pgdata || mount -o discard,defaults "$DISK" /mnt/disks/pgdata
+
+runcmd:
+  - systemctl daemon-reload
+  - systemctl enable --now postgres.service
+  - systemctl enable --now postgres-backup.timer

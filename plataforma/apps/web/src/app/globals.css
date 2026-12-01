@@ -1,0 +1,6 @@
+@import "tailwindcss";
+/* O tema vem do design system (DESIGN.md na raiz): tokens --ds-* e a ponte com o Tailwind. */
+@import "@soccer-hub/design-system/tokens.css";
+@import "@soccer-hub/design-system/theme.css";
+/* A biblioteca chega por node_modules, que o Tailwind não varre: as classes dela entram por aqui. */
+@source "../../../../design-system/src";

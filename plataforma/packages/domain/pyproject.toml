@@ -1,0 +1,22 @@
+[project]
+name = "soccer-hub-domain"
+version = "0.0.0"
+description = "Modelos de domínio do Smart Soccer Hub, compartilhados entre os apps Python."
+requires-python = "==3.12.*"
+dependencies = ["pydantic==2.14.1"]
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "soccer_hub_domain"
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"

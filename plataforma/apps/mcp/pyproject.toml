@@ -1,0 +1,39 @@
+[project]
+name = "soccer-hub-mcp"
+version = "0.0.0"
+description = "O servidor MCP dos dados de futebol: cada ferramenta lê uma rota pública da API."
+requires-python = "==3.12.*"
+dependencies = [
+    "fastmcp==4.1.4",
+    "httpx2==2.13.1",
+    "mcp==2.3.0",
+    "pydantic==2.14.1",
+    "soccer-hub-logs",
+    "structlog==26.1.0",
+    "uvicorn[standard]==0.54.0",
+]
+
+[dependency-groups]
+# Os testes sobem a API de verdade, com a amostra, para as ferramentas lerem.
+dev = ["soccer-hub-api"]
+
+[tool.uv.sources]
+soccer-hub-logs = { workspace = true }
+soccer-hub-api = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.1,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "soccer_hub_mcp"
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+pythonpath = ["."]

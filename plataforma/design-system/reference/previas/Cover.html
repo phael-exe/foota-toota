@@ -1,0 +1,59 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="pt-BR">
+<head><link rel="stylesheet" href="_lib/tokens.css"><link rel="stylesheet" href="_lib/bundle.css"><script>document.documentElement.setAttribute('data-theme', new URLSearchParams(location.search).get('tema') || 'dark')</script><script src="_lib/react.production.min.js"></script><script src="_lib/react-dom.production.min.js"></script><script src="_lib/bundle.js"></script>
+<meta charset="utf-8">
+<title>Smart Soccer Hub V2</title>
+<style>
+  html, body { margin:0; height:100%; }
+  body { background:var(--canvas); color:var(--ink); font-family:var(--font-sans); overflow:hidden; }
+  .cover { position:relative; width:960px; height:288px; overflow:hidden; }
+  .band { position:absolute; top:0; left:0; width:960px; height:144px; }
+  .band svg { display:block; }
+  .trk { fill:var(--surface-2); }
+  .blk { fill:var(--accent); stroke:var(--accent-edge); stroke-width:1.5; }
+  .words { position:absolute; left:var(--space-8); bottom:var(--space-8); max-width:900px; }
+  .name { margin:0; font-size:72px; line-height:.95; font-weight:600; letter-spacing:-.035em; text-transform:uppercase; color:var(--ink); white-space:nowrap; }
+  .line { margin:var(--space-3) 0 0 2px; font-size:15px; line-height:20px; color:var(--ink-muted); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="band" aria-hidden="true">
+<svg viewBox="0 0 960 144" width="960" height="144">
+<!--
+  blocks      canvas preto (#030303) e o limão da prancha (accent); as trilhas em surface-2 ≈ 25% da área, o limão ≈ 12%
+  arrangement a linha do tempo em gantt da referência deitada no topo: trilhas verticais sangrando pela borda de cima
+  pattern     os blocos limão em escada (um começa onde o anterior termina, uma linha abaixo), com o fio accent-edge entre eles
+  scales      trilha de 48px a cada 96px (meia unidade de período, como no GanttTimeline); bloco de 40px; cantos radius-xl e radius-md
+-->
+<rect class="trk" x="32" y="-24" width="48" height="168" rx="20"/>
+<rect class="trk" x="128" y="-24" width="48" height="168" rx="20"/>
+<rect class="trk" x="224" y="-24" width="48" height="168" rx="20"/>
+<rect class="trk" x="320" y="-24" width="48" height="168" rx="20"/>
+<rect class="trk" x="416" y="-24" width="48" height="168" rx="20"/>
+<rect class="trk" x="512" y="-24" width="48" height="168" rx="20"/>
+<rect class="trk" x="608" y="-24" width="48" height="168" rx="20"/>
+<rect class="trk" x="704" y="-24" width="48" height="168" rx="20"/>
+<rect class="trk" x="800" y="-24" width="48" height="168" rx="20"/>
+<rect class="trk" x="896" y="-24" width="48" height="168" rx="20"/>
+<rect class="blk" x="32" y="14" width="48" height="40" rx="10"/>
+<rect class="blk" x="80" y="54" width="96" height="40" rx="10"/>
+<rect class="blk" x="128" y="94" width="48" height="40" rx="10"/>
+<rect class="blk" x="176" y="14" width="96" height="40" rx="10"/>
+<rect class="blk" x="224" y="94" width="48" height="40" rx="10"/>
+<rect class="blk" x="320" y="14" width="77" height="40" rx="10"/>
+<rect class="blk" x="397" y="54" width="115" height="40" rx="10"/>
+<rect class="blk" x="512" y="94" width="48" height="40" rx="10"/>
+<rect class="blk" x="608" y="14" width="144" height="40" rx="10"/>
+<rect class="blk" x="752" y="54" width="96" height="40" rx="10"/>
+<rect class="blk" x="848" y="94" width="96" height="40" rx="10"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Smart Soccer Hub V2</h1>
+<p class="line">Escuro, denso e calmo: dados de futebol em limão sobre preto.</p>
+</div>
+</div>
+</body>
+</html>

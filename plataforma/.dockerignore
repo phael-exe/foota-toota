@@ -1,0 +1,15 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.turbo
+**/.next
+**/.next-e2e
+.git
+.context
+.claude
+.devcontainer
+CLAUDE.local.md
+**/.env
+**/.env.*

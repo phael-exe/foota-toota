@@ -47,7 +47,7 @@ jobs:
 
       # O shellcheck já vem na imagem do runner
       - name: shellcheck
-        run: git ls-files -z '*.sh' | xargs -0 shellcheck -S warning
+        run: git ls-files -z '*.sh' ':!plataforma/**' | xargs -0 shellcheck -S warning
 
   dags:
     name: DAGs no Airflow

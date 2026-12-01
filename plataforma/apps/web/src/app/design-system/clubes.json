@@ -1,0 +1,8 @@
+{
+  "ARS": { "name": "Arsenal", "code": "ARS", "color": "#c8102e" },
+  "CHE": { "name": "Chelsea", "code": "CHE", "color": "#034694" },
+  "LIV": { "name": "Liverpool", "code": "LIV", "color": "#a6192e" },
+  "MCI": { "name": "Manchester City", "code": "MCI", "color": "#5b9bd5" },
+  "NEW": { "name": "Newcastle", "code": "NEW", "color": "#241f20" },
+  "AVL": { "name": "Aston Villa", "code": "AVL", "color": "#670e36" }
+}

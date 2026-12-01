@@ -1,0 +1,12 @@
+<!-- @dsCard group="Futebol" height=420 -->
+<!doctype html>
+<html lang="pt-BR">
+<head><link rel="stylesheet" href="_lib/tokens.css"><link rel="stylesheet" href="_lib/bundle.css"><script>document.documentElement.setAttribute('data-theme', new URLSearchParams(location.search).get('tema') || 'dark')</script><script src="_lib/react.production.min.js"></script><script src="_lib/react-dom.production.min.js"></script><script src="_lib/bundle.js"></script><meta charset="utf-8"><title>FactorList</title></head>
+<body>
+<div id="root" class="lm-pad"></div>
+<script>
+var S = window.BaseLima, h = React.createElement;
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{style:{width:'100%',maxWidth:560}},h(S.FactorList,{homeLabel:'Arsenal',awayLabel:'Chelsea',factors:[{label:'Pontos nos últimos 5',home:10,away:11},{label:'Pontos na temporada',home:17,away:15},{label:'Gols marcados por jogo',home:2.1,away:1.6,homeText:'2,1',awayText:'1,6'},{label:'Gols sofridos por jogo',home:0.8,away:1.1,homeText:'0,8',awayText:'1,1',lowerIsBetter:true},{label:'Dias de descanso',home:6,away:3},{label:'Vitórias no confronto',home:9,away:7}]})));
+</script>
+</body>
+</html>

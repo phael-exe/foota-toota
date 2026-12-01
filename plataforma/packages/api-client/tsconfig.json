@@ -1,0 +1,7 @@
+{
+  "extends": "@soccer-hub/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM"]
+  },
+  "include": ["src", "openapi-ts.config.ts"]
+}

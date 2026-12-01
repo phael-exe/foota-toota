@@ -1,0 +1,156 @@
+# O que o bucket não traz de cada liga: o nome, o país, como escrever a temporada e as zonas da
+# classificação (as da temporada atual). Quais ligas existem vem do bucket: a que não está aqui entra
+# com o nome da fonte e sem zonas. A ordem daqui é a das telas.
+
+[brasileirao_serie_a]
+nome = "Brasileirão Série A"
+pais = "Brasil"
+temporada = "ano" # 2026
+zonas = [
+  { nome = "Libertadores", de = 1, ate = 6, tipo = "continental" },
+  { nome = "Sul-Americana", de = 7, ate = 12, tipo = "continental_secundaria" },
+  { nome = "Rebaixamento", de = 17, ate = 20, tipo = "rebaixamento" },
+]
+# A fonte escreve sem acento e usa apelidos ("Mineiro", "Paranaense"): o nome certo, pelo id.
+[brasileirao_serie_a.nomes]
+athletico-pr = { nome = "Athletico Paranaense", curto = "Athletico-PR" }
+atletico-go = { nome = "Atlético Goianiense", curto = "Atlético-GO" }
+atletico-mg = { nome = "Atlético Mineiro", curto = "Atlético-MG" }
+ceara = { nome = "Ceará", curto = "Ceará" }
+criciuma = { nome = "Criciúma", curto = "Criciúma" }
+cuiaba = { nome = "Cuiabá", curto = "Cuiabá" }
+gremio = { nome = "Grêmio" }
+sao-paulo = { nome = "São Paulo" }
+vitoria = { nome = "Vitória" }
+
+# Como a imprensa chama o time, além do nome: ajuda a achar as notícias dele.
+[brasileirao_serie_a.apelidos]
+atletico-mg = ["Galo"]
+botafogo-rj = ["Botafogo", "Fogão"]
+corinthians = ["Timão"]
+cruzeiro = ["Raposa"]
+flamengo = ["Mengão"]
+palmeiras = ["Verdão"]
+santos = ["Peixe"]
+sao-paulo = ["Tricolor Paulista"]
+vasco = ["Vasco da Gama", "Vascão"]
+
+[epl]
+nome = "Premier League"
+pais = "Inglaterra"
+temporada = "ano_e_seguinte" # 2026/27
+zonas = [
+  { nome = "Champions League", de = 1, ate = 4, tipo = "continental" },
+  { nome = "Europa League", de = 5, ate = 6, tipo = "continental_secundaria" },
+  { nome = "Rebaixamento", de = 18, ate = 20, tipo = "rebaixamento" },
+]
+
+[epl.apelidos]
+brighton-hove-albion = ["Brighton"]
+manchester-united = ["Man Utd"]
+tottenham-hotspur = ["Spurs"]
+
+[la_liga]
+nome = "La Liga"
+pais = "Espanha"
+temporada = "ano_e_seguinte"
+zonas = [
+  { nome = "Champions League", de = 1, ate = 4, tipo = "continental" },
+  { nome = "Europa League", de = 5, ate = 6, tipo = "continental_secundaria" },
+  { nome = "Rebaixamento", de = 18, ate = 20, tipo = "rebaixamento" },
+]
+
+[la_liga.apelidos]
+athletic-club = ["Athletic Bilbao"]
+club-atletico-de-madrid = ["Atlético de Madrid", "Atlético Madrid"]
+fc-barcelona = ["Barcelona"]
+sevilla-fc = ["Sevilla"]
+
+[serie_a]
+nome = "Serie A"
+pais = "Itália"
+temporada = "ano_e_seguinte"
+zonas = [
+  { nome = "Champions League", de = 1, ate = 4, tipo = "continental" },
+  { nome = "Europa e Conference League", de = 5, ate = 6, tipo = "continental_secundaria" },
+  { nome = "Rebaixamento", de = 18, ate = 20, tipo = "rebaixamento" },
+]
+
+[bundesliga]
+nome = "Bundesliga"
+pais = "Alemanha"
+temporada = "ano_e_seguinte"
+zonas = [
+  { nome = "Champions League", de = 1, ate = 4, tipo = "continental" },
+  { nome = "Europa e Conference League", de = 5, ate = 6, tipo = "continental_secundaria" },
+  { nome = "Rebaixamento", de = 17, ate = 18, tipo = "rebaixamento" },
+]
+
+[ligue_1]
+nome = "Ligue 1"
+pais = "França"
+temporada = "ano_e_seguinte"
+zonas = [
+  { nome = "Champions League", de = 1, ate = 4, tipo = "continental" },
+  { nome = "Europa e Conference League", de = 5, ate = 6, tipo = "continental_secundaria" },
+  { nome = "Rebaixamento", de = 17, ate = 18, tipo = "rebaixamento" },
+]
+
+[primeira_liga]
+nome = "Primeira Liga"
+pais = "Portugal"
+temporada = "ano_e_seguinte"
+zonas = [
+  { nome = "Champions League", de = 1, ate = 2, tipo = "continental" },
+  { nome = "Europa e Conference League", de = 3, ate = 4, tipo = "continental_secundaria" },
+  { nome = "Rebaixamento", de = 17, ate = 18, tipo = "rebaixamento" },
+]
+
+[eredivisie]
+nome = "Eredivisie"
+pais = "Holanda"
+temporada = "ano_e_seguinte"
+zonas = [
+  { nome = "Champions League", de = 1, ate = 2, tipo = "continental" },
+  { nome = "Europa e Conference League", de = 3, ate = 4, tipo = "continental_secundaria" },
+  { nome = "Rebaixamento", de = 17, ate = 18, tipo = "rebaixamento" },
+]
+
+# Copa: a fase de liga tem 36 times, e a posição decide o caminho no mata-mata.
+[champions_league]
+nome = "Champions League"
+pais = "Europa"
+temporada = "ano_e_seguinte"
+zonas = [
+  { nome = "Oitavas de final", de = 1, ate = 8, tipo = "continental" },
+  { nome = "Playoff das oitavas", de = 9, ate = 24, tipo = "continental_secundaria" },
+  { nome = "Eliminados", de = 25, ate = 36, tipo = "rebaixamento" },
+]
+
+# A segunda divisão: o alto da tabela é o acesso, nas cores das zonas continentais.
+[championship]
+nome = "Championship"
+pais = "Inglaterra"
+temporada = "ano_e_seguinte"
+zonas = [
+  { nome = "Acesso à Premier League", de = 1, ate = 2, tipo = "continental" },
+  { nome = "Playoff de acesso", de = 3, ate = 6, tipo = "continental_secundaria" },
+  { nome = "Rebaixamento", de = 22, ate = 24, tipo = "rebaixamento" },
+]
+
+[scottish_premiership]
+nome = "Scottish Premiership"
+pais = "Escócia"
+temporada = "ano_e_seguinte"
+zonas = [
+  { nome = "Champions League", de = 1, ate = 2, tipo = "continental" },
+  { nome = "Europa e Conference League", de = 3, ate = 4, tipo = "continental_secundaria" },
+  { nome = "Rebaixamento", de = 12, ate = 12, tipo = "rebaixamento" },
+]
+
+# A temporada regular termina em playoffs que a fonte não traz: sem zonas.
+[belgian_pro_league]
+nome = "Pro League"
+pais = "Bélgica"
+temporada = "ano_e_seguinte"
+zonas = []
