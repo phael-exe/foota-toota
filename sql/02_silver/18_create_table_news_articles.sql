@@ -33,6 +33,14 @@ WITH raw_news AS (
         ) AS rn
     FROM `PROJECT.bronze.news_rss`
     WHERE `PROJECT.silver.blank_to_null`(title) IS NOT NULL
+),
+-- O resumo de uma linha do letreiro (bronze.news_summaries); duas execuções que resumiram a mesma
+-- notícia deixam duas linhas, e vale a mais nova
+ticker AS (
+    SELECT article_id, ticker_summary
+    FROM `PROJECT.bronze.news_summaries`
+    WHERE TRUE
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY article_id ORDER BY criado_em DESC) = 1
 )
 SELECT
     article_id,
@@ -40,6 +48,7 @@ SELECT
     title,
     article_url,
     summary,
+    ticker.ticker_summary,
     content_body,
     character_count,
     published_at,
@@ -52,4 +61,5 @@ SELECT
     ingested_at,
     CURRENT_TIMESTAMP() AS transformed_at
 FROM raw_news
+LEFT JOIN ticker USING (article_id)
 WHERE rn = 1;

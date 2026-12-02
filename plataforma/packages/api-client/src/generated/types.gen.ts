@@ -542,6 +542,10 @@ export type Noticia = {
    */
   resumo: string | null;
   /**
+   * Resumo Ticker
+   */
+  resumo_ticker: string | null;
+  /**
    * Url
    */
   url: string;
@@ -1698,6 +1702,44 @@ export type ListTeamNewsResponses = {
 };
 
 export type ListTeamNewsResponse = ListTeamNewsResponses[keyof ListTeamNewsResponses];
+
+export type ListTickerNewsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Limite
+     */
+    limite?: number;
+    /**
+     * Time Id
+     *
+     * As notícias deste time vêm antes
+     */
+    time_id?: string | null;
+  };
+  url: "/api/futebol/noticias/ticker";
+};
+
+export type ListTickerNewsErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListTickerNewsError = ListTickerNewsErrors[keyof ListTickerNewsErrors];
+
+export type ListTickerNewsResponses = {
+  /**
+   * Response List Ticker News
+   *
+   * Successful Response
+   */
+  200: Array<Noticia>;
+};
+
+export type ListTickerNewsResponse = ListTickerNewsResponses[keyof ListTickerNewsResponses];
 
 export type ListNewsData = {
   body?: never;

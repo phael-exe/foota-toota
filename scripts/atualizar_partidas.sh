@@ -128,6 +128,7 @@ cd "$root/sql"
     01_bronze/45_create_table_football_data_uk_epl_historico.sql \
     01_bronze/24_create_external_table_news_rss.sql \
     01_bronze/25_create_table_news_rss.sql \
+    01_bronze/56_create_table_news_summaries.sql \
     01_bronze/46_create_external_table_bbd_matches_recent.sql \
     01_bronze/47_create_table_bbd_matches_recent.sql \
     01_bronze/48_create_external_table_bbd_player_match_stats.sql \

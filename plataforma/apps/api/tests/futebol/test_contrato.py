@@ -6,6 +6,7 @@ só substitui a atual se passar nos mesmos testes. É isso que torna a troca uma
 """
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import timedelta
 from functools import cache
 
@@ -279,6 +280,53 @@ async def test_as_noticias_do_time_citam_o_time_no_titulo(repo: RepositorioFuteb
     titulos = [n.titulo for n in await repo.noticias_do_time("manchester-united", limite=100) or []]
     assert any("Man Utd" in t for t in titulos)
     assert await repo.noticias_do_time("time-inventado") is None
+
+
+async def test_o_ticker_sem_time_traz_as_de_futebol_mais_recentes(repo: RepositorioFutebol) -> None:
+    ticker = await repo.noticias_ticker()
+    assert len(ticker) == 10
+    # A amostra não tem resumos para a faixa: ficam as 10 mais recentes de futebol.
+    assert ticker == await repo.noticias(limite=10, futebol=True)
+    assert len(await repo.noticias_ticker(limite=3)) == 3
+
+
+async def test_o_ticker_com_time_traz_as_dele_primeiro(repo: RepositorioFutebol) -> None:
+    do_time = await repo.noticias_do_time("flamengo", limite=100) or []
+    assert 0 < len(do_time) < 10
+    ticker = await repo.noticias_ticker("flamengo")
+    assert len(ticker) == 10
+    assert ticker[: len(do_time)] == do_time
+    gerais = ticker[len(do_time) :]
+    assert all(n.futebol and n not in do_time for n in gerais)
+    datas = [n.publicada_em for n in gerais]
+    assert datas == sorted(datas, reverse=True)
+    assert len({n.id for n in ticker}) == len(ticker)
+    # O limite vale também para as do time.
+    muitas = await repo.noticias_do_time("manchester-city", limite=100) or []
+    assert len(muitas) > 10
+    assert await repo.noticias_ticker("manchester-city") == muitas[:10]
+
+
+async def test_o_ticker_com_time_que_nao_existe_traz_as_gerais(repo: RepositorioFutebol) -> None:
+    assert await repo.noticias_ticker("time-inventado") == await repo.noticias_ticker()
+
+
+@pytest.mark.parametrize("implementacao", sorted(IMPLEMENTACOES))
+async def test_o_ticker_prefere_as_resumidas(implementacao: str, dados: DadosFutebol) -> None:
+    futebol = [n for n in dados.noticias if n.futebol]
+    # Só a 12ª e a 15ª mais recentes têm o resumo da faixa: entram, e as 2 menos recentes sem ele
+    # dão lugar a elas.
+    resumidas = {futebol[11].id, futebol[14].id}
+    noticias = [
+        n.model_copy(update={"resumo_ticker": "Uma frase."}) if n.id in resumidas else n
+        for n in dados.noticias
+    ]
+    repo = IMPLEMENTACOES[implementacao](replace(dados, noticias=noticias))
+    ticker = await repo.noticias_ticker()
+    assert {n.id for n in ticker} == {n.id for n in futebol[:8]} | resumidas
+    datas = [n.publicada_em for n in ticker]
+    assert datas == sorted(datas, reverse=True)
+    assert [n.resumo_ticker for n in ticker].count("Uma frase.") == 2
 
 
 @pytest.mark.parametrize(

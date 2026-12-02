@@ -85,3 +85,10 @@ class RepositorioFutebol(Protocol):
     async def noticias(
         self, idioma: str | None = None, limite: int = 20, *, futebol: bool | None = None
     ) -> list[Noticia]: ...
+
+    async def noticias_ticker(self, time_id: str | None = None, limite: int = 10) -> list[Noticia]:
+        """As de futebol da faixa de notícias, até `limite` e sem repetir. Com o time, as que o
+        citam (as de `noticias_do_time`) vêm antes, e as gerais completam; um time que não
+        existe só não tem as dele. Em cada grupo as que têm `resumo_ticker` têm a preferência,
+        e a mais recente vem primeiro."""
+        ...

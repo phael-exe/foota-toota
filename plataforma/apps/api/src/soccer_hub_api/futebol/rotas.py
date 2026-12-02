@@ -186,6 +186,20 @@ async def list_team_news(
     return noticias
 
 
+@router.get("/noticias/ticker")
+async def list_ticker_news(
+    request: Request,
+    limite: Annotated[int, Query(ge=1, le=20)] = 10,
+    time_id: Annotated[str | None, Query(description="As notícias deste time vêm antes")] = None,
+) -> list[Noticia]:
+    """As notícias de futebol da faixa no rodapé: as do time primeiro, e as gerais completam.
+
+    Sem `resumo_ticker`, a faixa mostra o título. Um `time_id` que não existe não é erro: vêm só
+    as gerais.
+    """
+    return await _repo(request).noticias_ticker(time_id, limite)
+
+
 @router.get("/noticias")
 async def list_news(
     request: Request,

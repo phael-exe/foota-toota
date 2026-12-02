@@ -257,6 +257,9 @@ class Noticia(DomainModel):
     id: str
     titulo: str
     resumo: str | None
+    # Uma frase curta para a faixa de notícias, escrita pelo Claude no pipeline; nula enquanto a
+    # notícia não foi resumida (e com o bucket que ainda não tem a coluna).
+    resumo_ticker: str | None
     url: str
     fonte: str
     publicada_em: AwareDatetime

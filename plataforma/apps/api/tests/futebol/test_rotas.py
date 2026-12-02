@@ -126,6 +126,24 @@ async def test_noticias_do_time(api: AsyncClient) -> None:
     assert (await api.get("/api/futebol/times/ninguem/noticias")).status_code == 404
 
 
+async def test_noticias_do_ticker(api: AsyncClient) -> None:
+    gerais = (await api.get("/api/futebol/noticias/ticker")).json()
+    assert len(gerais) == 10
+    assert all("resumo_ticker" in n and n["futebol"] for n in gerais)
+    com_time = (
+        await api.get("/api/futebol/noticias/ticker", params={"time_id": "flamengo"})
+    ).json()
+    assert "Flamengo" in com_time[0]["titulo"] or "Mengão" in com_time[0]["titulo"]
+    assert len({n["id"] for n in com_time}) == len(com_time) == 10
+    # O time que não existe não é erro: vêm as gerais.
+    sem_time = await api.get("/api/futebol/noticias/ticker", params={"time_id": "ninguem"})
+    assert sem_time.status_code == 200
+    assert sem_time.json() == gerais
+    limitado = await api.get("/api/futebol/noticias/ticker", params={"limite": 3})
+    assert len(limitado.json()) == 3
+    assert (await api.get("/api/futebol/noticias/ticker", params={"limite": 21})).status_code == 422
+
+
 async def test_busca_de_time(api: AsyncClient) -> None:
     achados = (await api.get("/api/futebol/times", params={"busca": "Verdão"})).json()
     assert achados[0]["id"] == "palmeiras"

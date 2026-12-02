@@ -13,6 +13,8 @@ REGIAO = "us-central1"
 
 JOB_COLETOR = "foota-toota-coletor"
 JOB_NOTICIAS = "foota-toota-news-job"
+# Os resumos de uma linha do letreiro de notícias, logo depois da coleta
+JOB_RESUMOS = "foota-toota-resumos"
 JOB_BATCH = "foota-toota-batch"
 JOB_STATS = "foota-toota-stats-job"
 JOB_TREINO = "foota-toota-treino"

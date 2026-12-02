@@ -1173,6 +1173,72 @@
         }
       }
     },
+    "/api/futebol/noticias/ticker": {
+      "get": {
+        "tags": ["futebol"],
+        "summary": "List Ticker News",
+        "description": "As notícias de futebol da faixa no rodapé: as do time primeiro, e as gerais completam.\n\nSem `resumo_ticker`, a faixa mostra o título. Um `time_id` que não existe não é erro: vêm só\nas gerais.",
+        "operationId": "list_ticker_news",
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limite"
+            }
+          },
+          {
+            "name": "time_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As notícias deste time vêm antes",
+              "title": "Time Id"
+            },
+            "description": "As notícias deste time vêm antes"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Noticia"
+                  },
+                  "title": "Response List Ticker News"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/futebol/noticias": {
       "get": {
         "tags": ["futebol"],
@@ -2280,6 +2346,17 @@
             ],
             "title": "Resumo"
           },
+          "resumo_ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumo Ticker"
+          },
           "url": {
             "type": "string",
             "title": "Url"
@@ -2304,7 +2381,17 @@
         },
         "additionalProperties": false,
         "type": "object",
-        "required": ["id", "titulo", "resumo", "url", "fonte", "publicada_em", "idioma", "futebol"],
+        "required": [
+          "id",
+          "titulo",
+          "resumo",
+          "resumo_ticker",
+          "url",
+          "fonte",
+          "publicada_em",
+          "idioma",
+          "futebol"
+        ],
         "title": "Noticia"
       },
       "Partida": {

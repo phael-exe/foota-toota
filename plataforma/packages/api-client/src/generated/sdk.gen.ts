@@ -61,6 +61,9 @@ import type {
   ListTeamsData,
   ListTeamsErrors,
   ListTeamsResponses,
+  ListTickerNewsData,
+  ListTickerNewsErrors,
+  ListTickerNewsResponses,
   LogoutData,
   LogoutErrors,
   LogoutResponses,
@@ -352,6 +355,22 @@ export const listTeamNews = <ThrowOnError extends boolean = false>(
 ): RequestResult<ListTeamNewsResponses, ListTeamNewsErrors, ThrowOnError> =>
   (options.client ?? client).get<ListTeamNewsResponses, ListTeamNewsErrors, ThrowOnError>({
     url: "/api/futebol/times/{time_id}/noticias",
+    ...options,
+  });
+
+/**
+ * List Ticker News
+ *
+ * As notícias de futebol da faixa no rodapé: as do time primeiro, e as gerais completam.
+ *
+ * Sem `resumo_ticker`, a faixa mostra o título. Um `time_id` que não existe não é erro: vêm só
+ * as gerais.
+ */
+export const listTickerNews = <ThrowOnError extends boolean = false>(
+  options?: Options<ListTickerNewsData, ThrowOnError>,
+): RequestResult<ListTickerNewsResponses, ListTickerNewsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListTickerNewsResponses, ListTickerNewsErrors, ThrowOnError>({
+    url: "/api/futebol/noticias/ticker",
     ...options,
   });
 

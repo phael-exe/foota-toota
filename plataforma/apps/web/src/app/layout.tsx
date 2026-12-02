@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AvisoDosDados } from "@/components/casco/aviso-dos-dados";
 import { BarraDoCelular } from "@/components/casco/barra-do-celular";
 import { CabecalhoDoCelular } from "@/components/casco/cabecalho-do-celular";
+import { FaixaDeNoticias } from "@/components/casco/faixa-de-noticias";
 import { Lateral } from "@/components/casco/lateral";
 import { Providers } from "./providers";
 import "./globals.css";
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                   Política de Privacidade
                 </Link>
               </footer>
+              <FaixaDeNoticias />
             </div>
           </div>
           <BarraDoCelular />

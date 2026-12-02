@@ -87,6 +87,14 @@ def test_batch_emite_o_ativo_que_dispara_o_monitoramento(bag):
     )
 
 
+def test_noticias_sao_resumidas_logo_depois_da_coleta(bag):
+    dag = bag.dags["coleta_noticias"]
+    assert dag.schedule == "0 6 * * *"
+    resumos = dag.get_task("resumos")
+    assert resumos.upstream_task_ids == {"noticias"}
+    assert resumos.job_name == "foota-toota-resumos"
+
+
 def test_stats_diario_roda_antes_do_batch_e_sem_retry(bag):
     dag = bag.dags["stats_diario"]
     assert dag.schedule == "0 7 * * *"

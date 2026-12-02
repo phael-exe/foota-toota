@@ -24,6 +24,7 @@ import {
   listNews,
   listTeamNews,
   listTeams,
+  listTickerNews,
   logout,
   type Options,
   searchTeams,
@@ -84,6 +85,9 @@ import type {
   ListTeamsData,
   ListTeamsError,
   ListTeamsResponse,
+  ListTickerNewsData,
+  ListTickerNewsError,
+  ListTickerNewsResponse,
   LogoutData,
   LogoutResponse,
   SearchTeamsData,
@@ -669,6 +673,36 @@ export const listTeamNewsOptions = (options: Options<ListTeamNewsData>) =>
       return data;
     },
     queryKey: listTeamNewsQueryKey(options),
+  });
+
+export const listTickerNewsQueryKey = (options?: Options<ListTickerNewsData>) =>
+  createQueryKey("listTickerNews", options);
+
+/**
+ * List Ticker News
+ *
+ * As notícias de futebol da faixa no rodapé: as do time primeiro, e as gerais completam.
+ *
+ * Sem `resumo_ticker`, a faixa mostra o título. Um `time_id` que não existe não é erro: vêm só
+ * as gerais.
+ */
+export const listTickerNewsOptions = (options?: Options<ListTickerNewsData>) =>
+  queryOptions<
+    ListTickerNewsResponse,
+    ListTickerNewsError,
+    ListTickerNewsResponse,
+    ReturnType<typeof listTickerNewsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listTickerNews({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listTickerNewsQueryKey(options),
   });
 
 export const listNewsQueryKey = (options?: Options<ListNewsData>) =>

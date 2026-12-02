@@ -370,6 +370,7 @@ Um sistema escuro e denso, feito para sessões longas com dados operacionais: pr
 ## Do's and Don'ts
 
 - Transições curtas (150ms), sem quique. Só o ponto do chip "ao vivo" pulsa, e para com movimento reduzido.
+- A faixa de notícias no pé das telas é o único texto que anda: rola devagar e em linha reta, para com o mouse e com o foco e, com movimento reduzido, vira uma lista parada.
 - Hover: superfícies sobem para `surface-raised`; o primário clareia um pouco.
 - Ativo e selecionado: `accent-wash` com borda `accent-line` e texto `accent-ink` (o item da sidebar, a linha destacada da tabela, a aba atual com o número no círculo limão).
 - Desabilitado: opacidade reduzida e cursor bloqueado.
