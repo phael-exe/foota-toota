@@ -28,6 +28,13 @@ na_vm() {
     "$GCLOUD" compute ssh "$VM" --zone="$ZONA" "$project" --tunnel-through-iap --quiet --command="$1"
 }
 
+# A pasta do compose na VM, em $d: a do Airflow que já roda, que pode estar na home de outro
+# usuário (o ssh entra com o usuário de quem roda o script); numa VM nova, ~/orquestracao. Duas
+# pastas com o mesmo projeto do compose dividem o volume do Postgres, e a da senha errada derruba
+# o Airflow.
+# shellcheck disable=SC2016  # o $ é da VM
+PASTA='d=$(sudo docker inspect -f "{{.Config.Labels}}" orquestracao-postgres-1 2>/dev/null | grep -o "project.working_dir:[^] ]*" | cut -d: -f2); d=${d:-$HOME/orquestracao}; cd ~'
+
 case "${1:-}" in
     criar)
         "$GCLOUD" compute instances create "$VM" --zone="$ZONA" "$project" \
@@ -42,14 +49,20 @@ case "${1:-}" in
         ;;
     enviar)
         # Os segredos nascem na VM e não saem dela; aqui só vão os DAGs e o compose
-        tar -czf - -C "$root/orquestracao" --exclude=__pycache__ \
-            docker-compose.yaml gerar_segredos.sh dags |
-            na_vm 'mkdir -p ~/orquestracao/dags && find ~/orquestracao/dags -mindepth 1 -delete && tar -xzf - -C ~/orquestracao'
-        na_vm "cd ~/orquestracao && ([ ! -d senhas ] || sudo chmod 755 senhas) && ./gerar_segredos.sh 50000 && sudo chown -R 50000:0 senhas && sudo docker compose up -d --wait --remove-orphans --force-recreate"
+        # O pacote vai como arquivo (scp), não pelo stdin do ssh: no Windows o plink corrompe o
+        # binário no pipe. E os DAGs antigos só saem depois que o pacote inteiro chegou.
+        pacote="$(mktemp)"
+        trap 'rm -f "$pacote"' EXIT
+        tar -czf "$pacote" -C "$root/orquestracao" --exclude=__pycache__ \
+            docker-compose.yaml gerar_segredos.sh dags
+        "$GCLOUD" compute scp "$pacote" "$VM:orquestracao.tgz" --zone="$ZONA" "$project" \
+            --tunnel-through-iap --quiet
+        na_vm "$PASTA"' && echo "pasta na VM: $d" && tar -tzf orquestracao.tgz >/dev/null && sudo mkdir -p "$d/dags" && sudo find "$d/dags" -mindepth 1 -delete && sudo tar --no-same-owner -xzf orquestracao.tgz -C "$d" && sudo chown -R --reference="$d" "$d/dags" "$d/docker-compose.yaml" "$d/gerar_segredos.sh" && rm orquestracao.tgz'
+        na_vm "$PASTA"' && cd "$d" && ([ ! -d senhas ] || sudo chmod 755 senhas) && sudo ./gerar_segredos.sh 50000 && sudo chown -R 50000:0 senhas && sudo docker compose up -d --wait --remove-orphans --force-recreate'
         for dag in "${DAGS[@]}"; do
             # o dag-processor leva alguns segundos para registrar um DAG novo
             for _ in $(seq 12); do
-                if na_vm "cd ~/orquestracao && sudo docker compose exec -T airflow-scheduler airflow dags unpause $dag" >/dev/null 2>&1; then
+                if na_vm "$PASTA"' && cd "$d" && sudo docker compose exec -T airflow-scheduler airflow dags unpause '"$dag" >/dev/null 2>&1; then
                     echo "despausado: $dag"
                     break
                 fi
@@ -62,7 +75,7 @@ case "${1:-}" in
         "$GCLOUD" compute ssh "$VM" --zone="$ZONA" "$project" --tunnel-through-iap --quiet -- -N -L 8080:localhost:8080
         ;;
     senha)
-        na_vm 'cat ~/orquestracao/senhas/senhas.json'
+        na_vm "$PASTA"' && sudo cat "$d/senhas/senhas.json"'
         ;;
     ligar)
         "$GCLOUD" compute instances start "$VM" --zone="$ZONA" "$project"
@@ -72,7 +85,7 @@ case "${1:-}" in
         ;;
     status)
         "$GCLOUD" compute instances describe "$VM" --zone="$ZONA" "$project" --format='value(status)'
-        na_vm 'cd ~/orquestracao && sudo docker compose ps --format "table {{.Service}}\t{{.Status}}"'
+        na_vm "$PASTA"' && cd "$d" && sudo docker compose ps --format "table {{.Service}}\t{{.Status}}"'
         ;;
     *)
         echo "uso: $0 criar|enviar|tunel|senha|ligar|parar|status" >&2
