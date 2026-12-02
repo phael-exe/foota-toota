@@ -11,9 +11,13 @@
 #   resumos/deploy_job.sh retomar     # retoma o agendamento de reserva
 #   resumos/deploy_job.sh rodar       # executa o job agora
 #
-# O job chama o Claude pela API da Anthropic, como os agentes da plataforma, com a chave do segredo
-# anthropic-api-key: `infra/segredos.sh` cria o segredo e `infra/segredos.sh valor anthropic-api-key`
-# grava a chave. Sem versão no segredo, o deploy segue sem a chave e o job falha até ela chegar.
+# O job chama o Claude pela API da Anthropic com a mesma chave dos agentes da plataforma: o segredo
+# anthropic-api-key do projeto smart-soccer-hub. Quem administra esse projeto dá uma vez à conta
+# dos jobs a leitura dele:
+#   gcloud secrets add-iam-policy-binding anthropic-api-key --project=smart-soccer-hub \
+#       --member="serviceAccount:<número>-compute@developer.gserviceaccount.com" \
+#       --role=roles/secretmanager.secretAccessor
+# Sem essa permissão, o job não consegue ler a chave.
 # O Vertex AI fica de reserva (RESUMOS_PROVEDOR=vertex, posto à mão no job): pede `habilitar`, o
 # Claude habilitado no Model Garden e cota do modelo, que um projeto novo começa com 0. O CD só faz
 # o deploy: a conta dele não tem papel para mexer em IAM.
@@ -70,17 +74,10 @@ trap 'rm -rf "$contexto"' EXIT
 echo "=== imagem $IMAGEM"
 "$GCLOUD" builds submit "$contexto" --tag="$IMAGEM" "$project"
 
-# A chave vem só do Secret Manager, nunca do .env. O segredo sem versão não para o deploy (o CD
-# publica o job antes de a chave existir): só deixa o job sem ela.
-segredo=anthropic-api-key
-chave=()
-if [ "$("$GCLOUD" secrets versions describe latest --secret="$segredo" "$project" \
-    --format='value(state)' 2>/dev/null || true)" = ENABLED ]; then
-    chave=("--update-secrets=ANTHROPIC_API_KEY=$segredo:latest")
-else
-    echo "aviso: o segredo $segredo não tem versão ativa; o job vai sem ANTHROPIC_API_KEY" \
-        "(infra/segredos.sh valor $segredo)" >&2
-fi
+# A chave é a dos agentes da plataforma, no Secret Manager do projeto dela (smart-soccer-hub,
+# número 259292887756): o job lê o segredo de lá, sem cópia, e uma chave nova vale na próxima
+# execução. RESUMOS_SEGREDO troca por outro segredo (o nome, para um deste projeto).
+segredo="${RESUMOS_SEGREDO:-projects/259292887756/secrets/anthropic-api-key}"
 
 echo "=== Cloud Run Job $JOB"
 # --update-env-vars mantém o que já estava no job e só troca estes. O RESUMOS_PROVEDOR, o
@@ -94,7 +91,7 @@ echo "=== Cloud Run Job $JOB"
     --cpu=1 \
     --max-retries=1 \
     --task-timeout=900s \
-    ${chave[@]+"${chave[@]}"} \
+    --update-secrets="ANTHROPIC_API_KEY=$segredo:latest" \
     "$project"
 
 echo "=== agendamento de reserva $AGENDA (06:30 UTC, depois da coleta das 06:00)"

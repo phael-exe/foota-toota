@@ -162,8 +162,8 @@ def cliente_do_claude(env: dict[str, str]):
     chave = env.get("ANTHROPIC_API_KEY")
     if not chave:
         raise SystemExit(
-            "falta ANTHROPIC_API_KEY: o segredo anthropic-api-key"
-            " (infra/segredos.sh)"
+            "falta ANTHROPIC_API_KEY: o segredo anthropic-api-key da plataforma"
+            " (resumos/deploy_job.sh)"
         )
     return anthropic.Anthropic(api_key=chave)
 
