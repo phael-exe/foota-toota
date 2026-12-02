@@ -18,6 +18,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
@@ -26,6 +27,13 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import httpx
+
+
+# As coletas rodam como `python scripts/<coleta>.py`, e os testes as carregam
+# pelo caminho: nos dois casos, o comum.py ao lado precisa estar no sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from comum import ambiente_do_gcloud, carregar_ambiente
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -152,18 +160,6 @@ def extract_clean_text(html: str) -> str:
         return text.strip()
     except Exception:
         return ""
-
-
-def load_env() -> dict[str, str]:
-    env_file = ROOT_DIR / ".env"
-    env_vars: dict[str, str] = {}
-    if env_file.exists():
-        for line in env_file.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line and not line.startswith("#") and "=" in line:
-                k, v = line.split("=", 1)
-                env_vars[k.strip()] = v.strip().strip("\"'")
-    return env_vars
 
 
 def fetch_article_body(
@@ -477,21 +473,16 @@ def run_news_ingestion(reset_seen: bool = False) -> int:
 
 def sync_news_to_gcs_and_bq() -> None:
     """Envia as notícias para o GCS e recria a tabela bronze no BigQuery."""
-    env = load_env()
+    env = carregar_ambiente()
     # O bronze vai para o bucket privado, como nas outras coletas
-    publico = env.get("GCS_BUCKET", "foota-toota-505511")
-    bucket = env.get("GCS_BUCKET_BRONZE") or f"{publico}-raw"
-    project = env.get("GCP_PROJECT_ID", "pdm-bia-505511")
+    bucket = env["GCS_BUCKET_BRONZE"]
+    project = env["GCP_PROJECT_ID"]
     # Do PATH, como nos scripts de shell (GCLOUD_BIN/BQ_BIN no .env mudam)
     gcloud_bin = env.get("GCLOUD_BIN", "gcloud")
     bq_bin = env.get("BQ_BIN", "bq")
 
     print("\n=== [3/3] Sincronizando com GCS e BigQuery ===")
-    os_env = os.environ.copy()
-    if Path(gcloud_bin).is_absolute():
-        os_env["PATH"] = os.pathsep.join(
-            [str(Path(gcloud_bin).parent), os_env.get("PATH", "")]
-        )
+    os_env = ambiente_do_gcloud(env)
 
     # 2. DDL statements
     ddl_external = f"""

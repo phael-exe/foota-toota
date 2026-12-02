@@ -13,14 +13,11 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-if [ -f "$root/.env" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . "$root/.env"
-    set +a
-fi
+# shellcheck source=scripts/ambiente.sh
+. "$root/scripts/ambiente.sh"
 
-: "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
+: "${GCP_PROJECT_ID:?defina GCP_PROJECT_ID em config/gcp.env}"
+: "${STREAM_BUCKET:?defina STREAM_BUCKET em config/gcp.env}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 REGIAO=us-central1
 SA_NOME=airflow-orquestrador
@@ -51,7 +48,7 @@ for conta in "modelo-api@$GCP_PROJECT_ID.iam.gserviceaccount.com" \
 done
 "$GCLOUD" run services add-iam-policy-binding modelo-api --region="$REGIAO" \
     --member="serviceAccount:$SA" --role=roles/run.invoker "$project" >/dev/null
-"$GCLOUD" storage buckets add-iam-policy-binding "gs://foota-toota-505511-stream" \
+"$GCLOUD" storage buckets add-iam-policy-binding "gs://$STREAM_BUCKET" \
     --member="serviceAccount:$SA" --role=roles/storage.objectViewer "$project" >/dev/null
 
 echo "=== firewall: SSH só pelo IAP para a tag airflow"

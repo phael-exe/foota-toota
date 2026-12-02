@@ -6,7 +6,9 @@ import os
 from datetime import timedelta
 
 
-PROJETO = os.environ.get("GCP_PROJECT_ID", "pdm-bia-505511")
+# Os padrões repetem config/gcp.env, que os DAGs não leem; o
+# tests/test_config_gcp.py falha se os dois divergirem
+PROJETO = os.environ.get("GCP_PROJECT_ID") or "pdm-bia-505511"
 REGIAO = "us-central1"
 
 JOB_COLETOR = "foota-toota-coletor"
@@ -19,9 +21,9 @@ API = "modelo-api"
 
 # O público tem só silver, gold e o manifesto; o bronze e os backups ficam no
 # privado
-BUCKET_PUBLICO = "foota-toota-505511"
-BUCKET_BRONZE = f"{BUCKET_PUBLICO}-raw"
-BUCKET_STREAM = "foota-toota-505511-stream"
+BUCKET_PUBLICO = os.environ.get("GCS_BUCKET") or "foota-toota-505511"
+BUCKET_BRONZE = os.environ.get("GCS_BUCKET_BRONZE") or "foota-toota-505511-raw"
+BUCKET_STREAM = os.environ.get("STREAM_BUCKET") or "foota-toota-505511-stream"
 TEMPLATE_DATAFLOW = f"gs://{BUCKET_STREAM}/dataflow/templates/partidas.json"
 ASSINATURA_EVENTOS = f"projects/{PROJETO}/subscriptions/eventos-dataflow"
 

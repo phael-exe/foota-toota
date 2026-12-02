@@ -14,15 +14,11 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
-if [ -f "$root/.env" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . "$root/.env"
-    set +a
-fi
+# shellcheck source=scripts/ambiente.sh
+. "$root/scripts/ambiente.sh"
 
-: "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
-STREAM_BUCKET="${STREAM_BUCKET:-foota-toota-505511-stream}"
+: "${GCP_PROJECT_ID:?defina GCP_PROJECT_ID em config/gcp.env}"
+: "${STREAM_BUCKET:?defina STREAM_BUCKET em config/gcp.env}"
 STREAM_REGION="${STREAM_REGION:-us-central1}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 JOB="foota-toota-partidas"
