@@ -7,6 +7,7 @@ from collections.abc import Callable
 from http.client import IncompleteRead
 from pathlib import Path
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
@@ -217,6 +218,27 @@ def test_sem_noticias_a_tabela_vem_vazia_e_nao_ausente(amostra_copiada: Path) ->
     crus = ler(str(amostra_copiada), Recorte(noticias_por_idioma=150))
     assert crus.tabelas["silver/news_articles"] == []
     assert crus.ausentes == frozenset()
+
+
+def test_sem_a_coluna_do_resumo_da_faixa_as_noticias_chegam_sem_ele(dados: DadosFutebol) -> None:
+    # A amostra é anterior à coluna `ticker_summary`, como o bucket de hoje.
+    colunas = pq.read_schema(AMOSTRA / "silver/news_articles.parquet").names
+    assert "ticker_summary" not in colunas
+    assert dados.noticias
+    assert all(n.resumo_ticker is None for n in dados.noticias)
+
+
+def test_com_a_coluna_do_resumo_da_faixa_ele_chega_na_noticia(amostra_copiada: Path) -> None:
+    arquivo = amostra_copiada / "silver/news_articles.parquet"
+    tabela = pq.read_table(arquivo)
+    # A primeira com resumo, a segunda com texto vazio e o resto nulo, como o pipeline grava.
+    resumos = ["Uma frase sobre o jogo.", "", *([None] * (tabela.num_rows - 2))]
+    pq.write_table(tabela.append_column("ticker_summary", pa.array(resumos, pa.string())), arquivo)
+    dados = normalizar(ler(str(amostra_copiada)))
+    assert dados.descartes == {}
+    por_id = {n.id: n for n in dados.noticias}
+    ids = [str(i) for i in tabela["article_id"].to_pylist()[:3]]
+    assert [por_id[i].resumo_ticker for i in ids] == ["Uma frase sobre o jogo.", None, None]
 
 
 def test_a_tabela_obrigatoria_ausente_falha_a_leitura(amostra_copiada: Path) -> None:

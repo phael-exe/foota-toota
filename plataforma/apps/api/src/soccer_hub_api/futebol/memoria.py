@@ -288,6 +288,18 @@ class RepositorioMemoria:
         return [time for _, _, time in achados[:limite]]
 
     async def noticias_do_time(self, time_id: str, limite: int = 20) -> list[Noticia] | None:
+        do_time = self._noticias_do_time(time_id)
+        return None if do_time is None else do_time[:limite]
+
+    async def noticias_ticker(self, time_id: str | None = None, limite: int = 10) -> list[Noticia]:
+        do_time = (self._noticias_do_time(time_id) if time_id else None) or []
+        primeiras = _para_o_ticker(do_time, limite)
+        ja = {n.id for n in primeiras}
+        gerais = [n for n in self._dados.noticias if n.futebol and n.id not in ja]
+        return primeiras + _para_o_ticker(gerais, limite - len(primeiras))
+
+    def _noticias_do_time(self, time_id: str) -> list[Noticia] | None:
+        """As de futebol que citam o time no título, da mais recente à mais antiga."""
         time = self._dados.times.get(time_id)
         if time is None:
             return None
@@ -295,7 +307,7 @@ class RepositorioMemoria:
         # Só o título: o resumo cita times de passagem. Palavra inteira e com a maiúscula do nome,
         # para "Sport", o time, não casar com "sport".
         padrao = re.compile(r"\b(" + "|".join(re.escape(n) for n in sorted(nomes)) + r")\b")
-        return [n for n in self._dados.noticias if n.futebol and padrao.search(n.titulo)][:limite]
+        return [n for n in self._dados.noticias if n.futebol and padrao.search(n.titulo)]
 
     def _forma(self, time: TimeResumo, *, antes_de: datetime, limite: int) -> list[ResultadoForma]:
         """Os últimos jogos encerrados antes do instante, do mais antigo ao mais recente."""
@@ -351,6 +363,16 @@ def _resultado_forma(partida: Partida, time_id: str) -> ResultadoForma:
         em_casa=em_casa,
         placar=placar,
     )
+
+
+def _para_o_ticker(noticias: list[Noticia], limite: int) -> list[Noticia]:
+    """As `limite` que vão para a faixa: as já resumidas têm a preferência, e na faixa a mais
+    recente vem primeiro. `noticias` já vem da mais recente à mais antiga, e a ordenação estável
+    mantém essa ordem entre as resumidas e entre as sem resumo."""
+    if limite <= 0:
+        return []
+    escolhidas = sorted(noticias, key=lambda n: n.resumo_ticker is None)[:limite]
+    return sorted(escolhidas, key=lambda n: n.publicada_em, reverse=True)
 
 
 def _desempenho(jogos: list[Partida], time_id: str) -> Desempenho:

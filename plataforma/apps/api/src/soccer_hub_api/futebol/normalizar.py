@@ -627,6 +627,8 @@ def _noticia(linha: Linha, times: Iterable[str]) -> Noticia:
         id=str(linha["article_id"]),
         titulo=linha["title"],
         resumo=linha["summary"] or None,
+        # A coluna é nova no bucket: sem ela, a notícia só não tem o resumo da faixa.
+        resumo_ticker=linha.get("ticker_summary") or None,
         url=linha["article_url"],
         fonte=linha["source"],
         publicada_em=_utc(linha["published_at"]),
