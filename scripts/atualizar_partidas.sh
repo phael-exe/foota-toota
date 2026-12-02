@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
-# Atualiza as partidas recentes no batch. Antes, prevê de novo os jogos dos próximos dias
-# (scripts/repredizer.py). Depois baixa de novo o Football-Data.org (partidas e
+# Atualiza as partidas recentes no batch: baixa de novo o Football-Data.org (partidas e
 # classificação das 10 competições), os CSVs do Football-Data.co.uk (10 ligas europeias e o
 # BRA.csv), sobe essas pastas para o bronze no bucket, reconstrói as tabelas bronze dessas fontes
 # e silver -> gold com as regras de qualidade, e reexporta as tabelas públicas. Partidas e
 # classificação saem da mesma coleta, então a plataforma não vê rodadas diferentes.
 #
-#   scripts/atualizar_partidas.sh
+#   scripts/atualizar_partidas.sh              # repredição com a gold da véspera, depois os dados
+#   scripts/atualizar_partidas.sh dados        # só os dados (o DAG batch_diario)
+#   scripts/atualizar_partidas.sh repredizer   # só a repredição e a exportação das predições
+#
+# No Airflow, o batch_diario roda `dados` e, quando a API já releu a gold nova, `repredizer`: a
+# predição sai com os resultados da noite, o Elo e as odds de hoje. O treino_semanal roda
+# `repredizer` depois do retreino, para um campeão novo valer já nos próximos jogos. Sem
+# argumento (o Cloud Scheduler de reserva, sem Airflow) a repredição vem antes da coleta, com a
+# gold que a API já tem, e a exportação do fim leva as predições.
 #
 # Antes de sobrescrever o bronze, a versão anterior dessas pastas vai para
 # gs://$GCS_BUCKET/backup/<timestamp>/bronze/. As demais fontes (Big Balls, Transfermarkt, FPL,
@@ -29,12 +36,34 @@ GCLOUD="${GCLOUD_BIN:-gcloud}"
 # o Python da coleta: o do projeto (uv) na máquina, o da imagem no Cloud Run Job (PYTHON_BIN)
 read -r -a python <<< "${PYTHON_BIN:-uv run python}"
 
-echo "=== repredição dos próximos jogos, com a gold da exportação anterior"
-# Antes da coleta: a API já carregou a gold da última exportação, com as odds que saíram desde
-# então, e a exportação do fim leva as predições novas (gold.predicoes lê stream.predicoes_lote).
-# Uma falha aqui não para a atualização dos dados, que a plataforma precisa do mesmo jeito.
-if ! "${python[@]}" "$root/scripts/repredizer.py"; then
-    echo "aviso: a repredição falhou; a atualização dos dados segue" >&2
+modo="${1:-tudo}"
+case "$modo" in
+    tudo | dados | repredizer) ;;
+    *)
+        echo "uso: $0 [dados|repredizer]" >&2
+        exit 2
+        ;;
+esac
+
+if [ "$modo" = repredizer ]; then
+    # As views de predição já existem (o modo dados as recria): basta gravar as predições novas
+    # em stream.predicoes_lote e exportar gold/predictions.parquet com o manifesto
+    echo "=== repredição dos próximos jogos"
+    "${python[@]}" "$root/scripts/repredizer.py"
+    echo "=== exportação das predições"
+    "$root/scripts/exportar_tabelas_publicas.sh" --so-predicoes
+    exit 0
+fi
+
+if [ "$modo" = tudo ]; then
+    echo "=== repredição dos próximos jogos, com a gold da exportação anterior"
+    # Antes da coleta: a API já carregou a gold da última exportação, com as odds que saíram desde
+    # então, e a exportação do fim leva as predições novas (gold.predicoes lê
+    # stream.predicoes_lote). Uma falha aqui não para a atualização dos dados, que a plataforma
+    # precisa do mesmo jeito.
+    if ! "${python[@]}" "$root/scripts/repredizer.py"; then
+        echo "aviso: a repredição falhou; a atualização dos dados segue" >&2
+    fi
 fi
 
 sources=(football_data_org football_data_org_standings football_data_uk football_data_uk_bra
