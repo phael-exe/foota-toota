@@ -92,8 +92,9 @@ import httpx
 
 import fetch_bronze as fb
 import fetch_transfers_and_fantasy as ftf
+from comum import carregar_ambiente
 
-env = fb.load_env()
+env = carregar_ambiente()
 state = fb.load_checkpoint()
 with httpx.Client() as client:
     fb.fetch_football_data_uk(client, state)
