@@ -8,6 +8,7 @@ import {
   listMatchCardsOptions,
   listMatchesOptions,
   listNewsOptions,
+  type Liga,
 } from "@soccer-hub/api-client";
 import { Alert, MatchCard, PageHeader, StandingsTable, TeamBadge } from "@soccer-hub/design-system";
 import { useQuery } from "@tanstack/react-query";
@@ -25,6 +26,13 @@ const PERGUNTAS = [
   "Como o Arsenal foi nos últimos 5 jogos?",
 ];
 
+/** "12 ligas, 9 com predição do modelo": o que a plataforma cobre vem da API, não de uma lista fixa. */
+function resumoDasLigas(ligas: Liga[]): string {
+  const comPredicao = ligas.filter((l) => l.cobertura.predicoes).length;
+  const total = `${ligas.length} ${ligas.length === 1 ? "liga" : "ligas"}`;
+  return comPredicao ? `${total}, ${comPredicao} com predição do modelo` : total;
+}
+
 export function TelaInicio({ loginFalhou }: { loginFalhou?: boolean }) {
   const versao = useQuery(getDataVersionOptions());
   const ligas = useQuery(listLeaguesOptions());
@@ -37,7 +45,7 @@ export function TelaInicio({ loginFalhou }: { loginFalhou?: boolean }) {
         breadcrumb={["Smart Soccer Hub"]}
         date={agora ? diaCompleto(agora) : undefined}
         title="Início"
-        subtitle="Brasileirão, Premier League, La Liga e Scottish Premiership"
+        subtitle={ligas.data ? resumoDasLigas(ligas.data) : undefined}
       />
       {loginFalhou ? (
         <Alert title="Não foi possível entrar com o Google">Tente de novo.</Alert>
