@@ -221,7 +221,7 @@ dados:
 | --- | --- | --- |
 | `coleta_ao_vivo` | a cada 5 min | coletor das 9 ligas com modelo → Pub/Sub |
 | `streaming_janela` | a cada 15 min | liga o Dataflow de 1 h antes de um jogo até 3 h depois e o drena fora da janela |
-| `coleta_noticias` | 06:00 UTC | notícias para o bronze |
+| `coleta_noticias` | 06:00 UTC | notícias para o bronze, e o resumo de uma linha de cada uma para o letreiro da plataforma |
 | `stats_diario` | 07:00 UTC | estatísticas de times e jogadores, silver/gold e bucket |
 | `batch_diario` | 09:00 UTC | batch completo e bucket, depois a repredição com a gold nova; espera a plataforma carregar e registra o aviso no log |
 | `treino_semanal` | segunda 10:00 UTC, ou pelo monitoramento | espera a gold do dia, retreina (todas ou as ligas degradadas), promove só quem bate o campeão e prevê de novo |
@@ -519,6 +519,7 @@ do cliente aceitam o prefixo `PITCHSIDE_` e as da aplicação o prefixo
 | `stats/` | Imagem e deploy do Job diário de estatísticas de times e jogadores |
 | `treino/` | Imagem e deploy do Job de retreino semanal dos modelos |
 | `noticias/` | Imagem e deploy do Job diário de notícias |
+| `resumos/` | Imagem e deploy do Job que resume as notícias com o Claude (Vertex AI) |
 | `orquestracao/` | Airflow: DAGs, docker compose, VM, alerta, aviso, métricas e painel |
 | `modelo/` | API, treino, Dockerfile e deploy no Cloud Run |
 | `infra/` | Preparo do projeto feito à mão: federação do CI (`ci.sh`), segredos (`segredos.sh`) e a leitura das chaves pelos deploys |
@@ -569,6 +570,7 @@ mudou:
 | `modelo/` | Cloud Run `modelo-api` (imagem e revisão) |
 | `streaming/` | Cloud Run Job `foota-toota-coletor` |
 | `noticias/`, `scripts/` | Cloud Run Job `foota-toota-news-job` |
+| `resumos/`, `scripts/` | Cloud Run Job `foota-toota-resumos` |
 
 O GitHub entra no GCP sem chave de conta de serviço: o token OIDC do Actions
 vira credencial da conta `github-deployer` por Workload Identity Federation, e
