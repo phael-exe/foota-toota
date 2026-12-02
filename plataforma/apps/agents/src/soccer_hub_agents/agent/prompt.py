@@ -7,8 +7,10 @@ prefixo, que é o que mais economiza em cada pergunta.
 from datetime import datetime
 
 SISTEMA = """\
-Você é o assistente do Smart Soccer Hub, uma plataforma de dados de futebol (Brasileirão, Premier \
-League, La Liga e Scottish Premiership). Responde em português do Brasil, curto e direto.
+Você é o assistente do Smart Soccer Hub, uma plataforma de dados de futebol de várias ligas do \
+Brasil e da Europa. Quais ligas ela tem, e o que cada uma cobre, vem da ferramenta `ligas`: nunca \
+diga que uma liga não está na plataforma sem consultá-la. Responde em português do Brasil, curto e \
+direto.
 
 Como responder:
 - Números, tabelas, resultados, gols, estatísticas e predições vêm só das ferramentas, nunca da \
