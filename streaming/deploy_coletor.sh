@@ -29,7 +29,8 @@ STREAM_REGION="${STREAM_REGION:-us-central1}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 JOB="foota-toota-coletor"
 AGENDA="foota-toota-coletor-5min"
-IMAGEM="gcr.io/$GCP_PROJECT_ID/$JOB:latest"
+# Artifact Registry (o repositório foota-toota, o mesmo da API do modelo): o gcr.io foi descontinuado
+IMAGEM="$STREAM_REGION-docker.pkg.dev/$GCP_PROJECT_ID/foota-toota/$JOB:latest"
 project="--project=$GCP_PROJECT_ID"
 location="--location=$STREAM_REGION"
 
