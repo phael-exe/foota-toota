@@ -3,7 +3,7 @@
 
 FROM python:3.12-slim-bookworm AS build
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.1 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.12 /uv /usr/local/bin/uv
 
 # Usa o Python da imagem (o mesmo da etapa final) e compila os .pyc no build, não na subida.
 ENV UV_PYTHON_DOWNLOADS=never \
