@@ -573,12 +573,18 @@ vira credencial da conta `github-deployer` por Workload Identity Federation, e
 só para este repositório. A conta tem só os papéis de publicar. A
 infraestrutura (APIs, contas, IAM) segue nos `infra.sh` e no `deploy_api.sh`
 completo, rodados à mão. Nenhum segredo fica no GitHub: a chave do
-Football-Data.org mora só nos Jobs do Cloud Run, e o deploy a mantém. Para
-preparar uma vez:
+Football-Data.org e a da Big Balls moram no Secret Manager, e os Jobs as leem
+como variáveis de ambiente (`--update-secrets`). Para preparar uma vez:
 
 ```bash
 scripts/infra_ci.sh      # conta, federação e variáveis do repositório
+scripts/infra_segredos.sh                              # segredos e leitura pela conta dos jobs
+scripts/infra_segredos.sh valor footballdata-api-key   # o valor, lido sem eco
+scripts/infra_segredos.sh valor bigballsdata-api-key
 ```
+
+Com o segredo gravado, o próximo deploy de cada job troca a variável literal
+pelo segredo.
 
 As imagens vão para o Artifact Registry, no repositório `foota-toota` em `us-central1`
 (o `gcr.io` foi descontinuado). O Dataflow (Flex Template) e os DAGs na VM continuam com

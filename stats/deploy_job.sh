@@ -52,20 +52,12 @@ case "${1:-deploy}" in
         ;;
 esac
 
-# As chaves ficam gravadas no Job no primeiro deploy; o CD preserva o valor existente
-chaves=""
-if [ -n "${FOOTBALLDATA_API_KEY:-}" ]; then
-    chaves="$chaves,FOOTBALLDATA_API_KEY=$FOOTBALLDATA_API_KEY"
-elif ! "$GCLOUD" run jobs describe "$JOB" --region="$REGIAO" "$project" >/dev/null 2>&1; then
-    echo "o primeiro deploy de $JOB precisa de FOOTBALLDATA_API_KEY no .env" >&2
-    exit 1
-fi
-if [ -n "${BIGBALLSDATA_API_KEY:-}" ]; then
-    chaves="$chaves,BIGBALLSDATA_API_KEY=$BIGBALLSDATA_API_KEY"
-elif ! "$GCLOUD" run jobs describe "$JOB" --region="$REGIAO" "$project" >/dev/null 2>&1; then
-    echo "o primeiro deploy de $JOB precisa de BIGBALLSDATA_API_KEY no .env" >&2
-    exit 1
-fi
+# As chaves vêm do Secret Manager (scripts/infra_segredos.sh); sem o segredo, do .env como variável
+# literal; sem nenhum dos dois, o job mantém as que já tem (é assim que o CD publica)
+# shellcheck source=scripts/chaves_do_job.sh
+. "$root/scripts/chaves_do_job.sh"
+chave_do_job "$REGIAO" FOOTBALLDATA_API_KEY footballdata-api-key
+chave_do_job "$REGIAO" BIGBALLSDATA_API_KEY bigballsdata-api-key
 
 if [ -n "$(git -C "$root" status --porcelain -- scripts sql stats)" ]; then
     echo "aviso: scripts/, sql/ ou stats/ com mudanças fora de commit; a imagem leva o que está no disco" >&2
@@ -83,7 +75,8 @@ echo "=== Cloud Run Job $JOB"
 "$GCLOUD" run jobs deploy "$JOB" \
     --image="$IMAGEM" \
     --region="$REGIAO" \
-    --update-env-vars="GCP_PROJECT_ID=$GCP_PROJECT_ID,GCS_BUCKET=$GCS_BUCKET,COMMIT=$commit$chaves" \
+    --update-env-vars="GCP_PROJECT_ID=$GCP_PROJECT_ID,GCS_BUCKET=$GCS_BUCKET,GCS_BUCKET_BRONZE=$GCS_BUCKET_BRONZE,COMMIT=$commit$CHAVES_LITERAIS" \
+    ${CHAVES_SEGREDOS[@]+"${CHAVES_SEGREDOS[@]}"} \
     --memory=2Gi \
     --cpu=1 \
     --max-retries=0 \

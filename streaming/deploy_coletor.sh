@@ -10,8 +10,9 @@
 # Com o Airflow no ar (orquestracao/), quem agenda é o DAG coleta_ao_vivo e este agendamento fica
 # pausado; `retomar` é o plano B com a VM parada.
 #
-# A chave do Football-Data.org vai como variável de ambiente do job, visível para quem tem acesso
-# ao Cloud Run do projeto. Sem ela no ambiente, o job mantém a que já tem (é assim que o CD publica).
+# A chave do Football-Data.org vem do Secret Manager (scripts/infra_segredos.sh), fora da configuração
+# visível do job; sem o segredo, do .env como variável literal; sem nenhum dos dois, o job mantém a
+# que já tem (é assim que o CD publica).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -50,15 +51,9 @@ case "${1:-deploy}" in
         ;;
 esac
 
-# A chave do Football-Data.org: com ela no ambiente (o .env), o deploy a grava no Job; sem ela (o
-# CD do GitHub Actions, que nunca vê a chave), o Job mantém a que já tem. Só um Job novo a exige.
-chave=""
-if [ -n "${FOOTBALLDATA_API_KEY:-}" ]; then
-    chave=",FOOTBALLDATA_API_KEY=$FOOTBALLDATA_API_KEY"
-elif ! "$GCLOUD" run jobs describe "$JOB" --region="$STREAM_REGION" "$project" >/dev/null 2>&1; then
-    echo "o primeiro deploy de $JOB precisa de FOOTBALLDATA_API_KEY no .env" >&2
-    exit 1
-fi
+# shellcheck source=scripts/chaves_do_job.sh
+. "$root/scripts/chaves_do_job.sh"
+chave_do_job "$STREAM_REGION" FOOTBALLDATA_API_KEY footballdata-api-key
 
 echo "=== imagem $IMAGEM"
 "$GCLOUD" builds submit "$root/streaming" --tag="$IMAGEM" "$project"
@@ -67,7 +62,8 @@ echo "=== Cloud Run Job $JOB"
 "$GCLOUD" run jobs deploy "$JOB" \
     --image="$IMAGEM" \
     --region="$STREAM_REGION" \
-    --update-env-vars="GCP_PROJECT_ID=$GCP_PROJECT_ID,STREAM_BUCKET=$STREAM_BUCKET$chave" \
+    --update-env-vars="GCP_PROJECT_ID=$GCP_PROJECT_ID,STREAM_BUCKET=$STREAM_BUCKET$CHAVES_LITERAIS" \
+    ${CHAVES_SEGREDOS[@]+"${CHAVES_SEGREDOS[@]}"} \
     --memory=512Mi \
     --cpu=1 \
     --max-retries=1 \
