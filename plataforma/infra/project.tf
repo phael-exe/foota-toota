@@ -1,6 +1,7 @@
 # Só as APIs que a plataforma usa; as que o GCP liga sozinho (logging, storage...) ficam fora.
 locals {
   apis = toset([
+    "aiplatform.googleapis.com", # o Claude dos agentes pelo Vertex AI (ADR 0019)
     "artifactregistry.googleapis.com",
     "compute.googleapis.com",
     "iamcredentials.googleapis.com",

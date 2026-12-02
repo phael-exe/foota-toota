@@ -5,9 +5,11 @@ import io
 import json
 import logging
 from collections.abc import Iterator
+from typing import Any
 
 import httpx2
 import pytest
+from fastapi import Request
 
 from soccer_hub_agents.agent.fabrica import _sem_token, criar_fabrica
 from soccer_hub_agents.agent.ferramentas import carregar_ferramentas
@@ -28,10 +30,18 @@ def log() -> io.StringIO:
     return io.StringIO()
 
 
-def _subir(mcp_url: str, log: io.StringIO, *, com_reserva: bool) -> Iterator[str]:
+def _subir(
+    mcp_url: str,
+    log: io.StringIO,
+    *,
+    com_reserva: bool,
+    extra: dict[str, str] | None = None,
+    pedidos: list[tuple[str, dict]] | None = None,
+) -> Iterator[str]:
     porta = porta_livre()
     settings = Settings.model_validate(
         {
+            **(extra or {}),
             "APP_ENV": "qa",
             "LOG_LEVEL": "info",
             "AGENTS_MCP_URL": mcp_url,
@@ -47,6 +57,14 @@ def _subir(mcp_url: str, log: io.StringIO, *, com_reserva: bool) -> Iterator[str
     )
     # Fora do Cloud Run não há metadata server: o MCP falso não confere quem chama.
     app = create_app(settings, fabrica=criar_fabrica(settings, token_do_mcp=_sem_token))
+    if pedidos is not None:
+
+        @app.middleware("http")
+        async def registrar(request: Request, seguir: Any) -> Any:
+            if request.url.path.startswith("/llm-falso/"):
+                pedidos.append((request.url.path, json.loads(await request.body())))
+            return await seguir(request)
+
     raiz = logging.getLogger()
     handler = logging.StreamHandler(log)
     handler.setFormatter(raiz.handlers[0].formatter)
@@ -65,6 +83,19 @@ def agentes(mcp_url: str, log: io.StringIO) -> Iterator[str]:
 @pytest.fixture
 def agentes_com_reserva(mcp_url: str, log: io.StringIO) -> Iterator[str]:
     yield from _subir(mcp_url, log, com_reserva=True)
+
+
+@pytest.fixture
+def pedidos_ao_llm() -> list[tuple[str, dict]]:
+    return []
+
+
+@pytest.fixture
+def agentes_no_vertex(
+    mcp_url: str, log: io.StringIO, pedidos_ao_llm: list[tuple[str, dict]]
+) -> Iterator[str]:
+    vertex = {"AGENTS_LLM_PROVEDOR": "vertex", "AGENTS_VERTEX_PROJETO": "projeto-teste"}
+    yield from _subir(mcp_url, log, com_reserva=False, extra=vertex, pedidos=pedidos_ao_llm)
 
 
 async def _rodar(url: str, *perguntas: str, **contexto: object) -> list[dict]:
@@ -297,3 +328,26 @@ async def test_depois_de_uma_recusa_a_proxima_pergunta_segue(agentes: str) -> No
     lista = await _rodar(agentes, "Escreva um poema [rotulo:criacao]", "oi [sem ferramenta]")
     assert lista[-1]["type"] == "RUN_FINISHED"
     assert "Resposta de teste: consultei os dados" in _texto(lista)
+
+
+async def test_pelo_vertex_o_run_e_o_filtro_vao_ao_endereco_do_modelo(
+    agentes_no_vertex: str, log: io.StringIO, pedidos_ao_llm: list[tuple[str, dict]]
+) -> None:
+    lista = await _rodar(agentes_no_vertex, "De quando são os dados?")
+    assert lista[-1]["type"] == "RUN_FINISHED"
+    assert _texto(lista) == f"Resposta de teste: os dados são da exportação de {EXPORTADA_EM[:10]}."
+
+    raiz = "/llm-falso/v1/projects/projeto-teste/locations/global/publishers/anthropic/models"
+    caminhos = [caminho for caminho, _ in pedidos_ao_llm]
+    # O classificador do filtro (sem streaming) e as duas voltas do agente (com streaming).
+    assert sorted(caminhos) == sorted(
+        [
+            f"{raiz}/claude-haiku-5-5:rawPredict",
+            f"{raiz}/claude-haiku-5-5:streamRawPredict",
+            f"{raiz}/claude-haiku-5-5:streamRawPredict",
+        ]
+    )
+    # O cache de prompt vai no pedido do agente, como na API da Anthropic.
+    do_agente = [corpo for caminho, corpo in pedidos_ao_llm if caminho.endswith("streamRawPredict")]
+    assert all("cache_control" in json.dumps(corpo["system"]) for corpo in do_agente)
+    assert _fim_do_run(log)["cache_lido_tokens"] > 0

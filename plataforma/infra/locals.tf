@@ -12,6 +12,13 @@ locals {
   agentes_url = "https://soccer-hub-agents-${local.project_number}.${local.region}.run.app"
   # A chave da OpenAI nos agentes (o fallback e a moderação). Desligada até o segredo ter valor.
   com_openai = false
+  # O Claude dos agentes pelo Vertex AI (ADR 0019): a conta de serviço dos agentes autentica e o
+  # GCP cobra, sem a chave da Anthropic. Fica `false` (a chave, o segredo anthropic-api-key) até os
+  # modelos estarem habilitados no Model Garden, que pede aceitar os termos à mão; ligado antes
+  # disso, o chat cai, porque a OpenAI de reserva também está desligada (`com_openai`).
+  claude_pelo_vertex = false
+  # "global" é a localização recomendada para o Claude no Vertex AI (a cota é a dela).
+  vertex_regiao = "global"
   # A imagem de exemplo do Cloud Run: o serviço novo nasce com ela, e o primeiro deploy do CI troca.
   imagem_inicial = "us-docker.pkg.dev/cloudrun/container/hello"
 

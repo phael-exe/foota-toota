@@ -70,3 +70,4 @@ O que melhora, o que piora e quais riscos ficam.
 | [0016](0016-so-as-predicoes-do-modelo.md)             | Só as predições do modelo, com a prova de que vieram antes do jogo       | Aceito                               |
 | [0017](0017-todas-as-ligas-do-bucket-sem-cair.md)     | Todas as ligas do bucket, sem um dado ruim derrubar a plataforma         | Aceito                               |
 | [0018](0018-banco-no-cloud-sql.md)                    | O Postgres no Cloud SQL, com PITR, e a VM só até a virada                | Proposto                             |
+| [0019](0019-claude-pelo-vertex-ai.md)                 | O Claude dos agentes pelo Vertex AI, sem a chave da Anthropic            | Proposto                             |

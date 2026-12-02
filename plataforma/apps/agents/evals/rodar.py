@@ -1,7 +1,9 @@
 """As perguntas de referência do chat nos modelos em teste: acerto, tempo, tokens, cache e custo.
 
-Gasta crédito de verdade (centavos): só roda com a ANTHROPIC_API_KEY, contra o MCP no ar
-(AGENTS_MCP_URL) lendo a API com a amostra. Uso, de dentro de apps/agents:
+Gasta crédito de verdade (centavos): só roda com a ANTHROPIC_API_KEY ou pelo Vertex AI
+(AGENTS_LLM_PROVEDOR=vertex, ADR 0019), contra o MCP no ar (AGENTS_MCP_URL) lendo a API com a
+amostra. O custo do relatório usa o preço da API da Anthropic (o do Vertex AI é o da tabela do
+GCP). Uso, de dentro de apps/agents:
 
     pnpm eval [--modelos claude-haiku-5-5 claude-sonnet-5-5] [--casos lider_epl apelido]
 """

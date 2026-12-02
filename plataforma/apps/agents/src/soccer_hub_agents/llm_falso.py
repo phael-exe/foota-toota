@@ -15,8 +15,10 @@ O filtro dos guardrails (`agent/filtro.py`) também fala com ele: o classificado
 `permitido`, ou o rótulo da marca `[rotulo:criacao]`; a moderação marca a categoria de
 `[moderacao:self-harm]` e libera o resto.
 
-A Anthropic fica em `/v1/messages`; a OpenAI, em `/openai/v1/chat/completions` e
-`/openai/v1/moderations`.
+A Anthropic fica em `/v1/messages`, e o Claude no Vertex AI (ADR 0019) no endereço do modelo,
+`/v1/projects/{projeto}/locations/{regiao}/publishers/anthropic/models/{modelo}:rawPredict` (ou
+`:streamRawPredict`), com o mesmo corpo sem o `model`; a OpenAI, em `/openai/v1/chat/completions`
+e `/openai/v1/moderations`.
 """
 
 import json
@@ -144,62 +146,79 @@ def criar_llm_falso() -> APIRouter:
 
     @router.post("/v1/messages")
     async def mensagens(request: Request) -> Response:
+        return _responder(await request.json())
+
+    @router.post("/v1/projects/{projeto}/locations/{regiao}/publishers/anthropic/models/{alvo}")
+    async def vertex(projeto: str, regiao: str, alvo: str, request: Request) -> Response:
+        modelo, _, metodo = alvo.partition(":")
         corpo = await request.json()
-        pergunta, resultados = _ultima_pergunta(corpo.get("messages", []))
-        if _do_filtro(corpo):
-            return _classificacao(corpo, pergunta)
-        na_volta = bool(resultados) and _tem_marca(corpo, "[erro-claude-na-volta]")
-        if "[erro]" in pergunta or _tem_marca(corpo, "[erro-claude]") or na_volta:
-            erro = {"type": "api_error", "message": "falha simulada"}
-            return JSONResponse({"type": "error", "error": erro}, status_code=500)
-        nomes = [t.get("name") for t in corpo.get("tools", [])]
-        escolha = None if resultados else _escolher(pergunta, nomes)
-        # Com o cache marcado, a segunda volta do mesmo run lê o que a primeira criou.
-        em_cache = 1000 if resultados else 0
-        uso = {
-            "input_tokens": 200,
-            "output_tokens": 20,
-            "cache_read_input_tokens": em_cache,
-            "cache_creation_input_tokens": 0 if resultados else 1000,
-        }
-
-        async def gerar() -> AsyncIterator[str]:
-            mensagem = {
-                "id": "msg_falso",
-                "type": "message",
-                "role": "assistant",
-                "model": corpo.get("model"),
-                "content": [],
-                "stop_reason": None,
-                "stop_sequence": None,
-                "usage": {**uso, "output_tokens": 0},
-            }
-            yield _sse("message_start", {"message": mensagem})
-            if escolha:
-                nome, entrada = escolha
-                bloco = {"type": "tool_use", "id": "toolu_falso", "name": nome, "input": {}}
-                yield _sse("content_block_start", {"index": 0, "content_block": bloco})
-                delta = {"type": "input_json_delta", "partial_json": json.dumps(entrada)}
-                yield _sse("content_block_delta", {"index": 0, "delta": delta})
-                parada = "tool_use"
-            else:
-                bloco = {"type": "text", "text": ""}
-                yield _sse("content_block_start", {"index": 0, "content_block": bloco})
-                texto = _resposta(resultados)
-                tamanho = -(-len(texto) // PEDACOS)
-                for inicio in range(0, len(texto), tamanho):
-                    delta = {"type": "text_delta", "text": texto[inicio : inicio + tamanho]}
-                    yield _sse("content_block_delta", {"index": 0, "delta": delta})
-                parada = "end_turn"
-            yield _sse("content_block_stop", {"index": 0})
-            # O uso completo vem no message_delta, como na API de verdade (o LangChain lê dele).
-            yield _sse("message_delta", {"delta": {"stop_reason": parada}, "usage": uso})
-            yield _sse("message_stop", {})
-
-        return StreamingResponse(gerar(), media_type="text/event-stream")
+        # O cliente do Vertex tira o `model` do corpo (vai no endereço), põe a versão da API do
+        # Vertex e escolhe o método pelo streaming.
+        esperado = "streamRawPredict" if corpo.get("stream") else "rawPredict"
+        versao = str(corpo.get("anthropic_version", ""))
+        if metodo != esperado or "model" in corpo or not versao.startswith("vertex-"):
+            erro = {"type": "invalid_request_error", "message": "pedido fora do formato do Vertex"}
+            return JSONResponse({"type": "error", "error": erro}, status_code=400)
+        return _responder({**corpo, "model": modelo})
 
     router.include_router(_rota_da_openai())
     return router
+
+
+def _responder(corpo: dict[str, Any]) -> Response:
+    """A resposta da Messages API, a mesma pela Anthropic e pelo Vertex AI."""
+    pergunta, resultados = _ultima_pergunta(corpo.get("messages", []))
+    if _do_filtro(corpo):
+        return _classificacao(corpo, pergunta)
+    na_volta = bool(resultados) and _tem_marca(corpo, "[erro-claude-na-volta]")
+    if "[erro]" in pergunta or _tem_marca(corpo, "[erro-claude]") or na_volta:
+        erro = {"type": "api_error", "message": "falha simulada"}
+        return JSONResponse({"type": "error", "error": erro}, status_code=500)
+    nomes = [t.get("name") for t in corpo.get("tools", [])]
+    escolha = None if resultados else _escolher(pergunta, nomes)
+    # Com o cache marcado, a segunda volta do mesmo run lê o que a primeira criou.
+    em_cache = 1000 if resultados else 0
+    uso = {
+        "input_tokens": 200,
+        "output_tokens": 20,
+        "cache_read_input_tokens": em_cache,
+        "cache_creation_input_tokens": 0 if resultados else 1000,
+    }
+
+    async def gerar() -> AsyncIterator[str]:
+        mensagem = {
+            "id": "msg_falso",
+            "type": "message",
+            "role": "assistant",
+            "model": corpo.get("model"),
+            "content": [],
+            "stop_reason": None,
+            "stop_sequence": None,
+            "usage": {**uso, "output_tokens": 0},
+        }
+        yield _sse("message_start", {"message": mensagem})
+        if escolha:
+            nome, entrada = escolha
+            bloco = {"type": "tool_use", "id": "toolu_falso", "name": nome, "input": {}}
+            yield _sse("content_block_start", {"index": 0, "content_block": bloco})
+            delta = {"type": "input_json_delta", "partial_json": json.dumps(entrada)}
+            yield _sse("content_block_delta", {"index": 0, "delta": delta})
+            parada = "tool_use"
+        else:
+            bloco = {"type": "text", "text": ""}
+            yield _sse("content_block_start", {"index": 0, "content_block": bloco})
+            texto = _resposta(resultados)
+            tamanho = -(-len(texto) // PEDACOS)
+            for inicio in range(0, len(texto), tamanho):
+                delta = {"type": "text_delta", "text": texto[inicio : inicio + tamanho]}
+                yield _sse("content_block_delta", {"index": 0, "delta": delta})
+            parada = "end_turn"
+        yield _sse("content_block_stop", {"index": 0})
+        # O uso completo vem no message_delta, como na API de verdade (o LangChain lê dele).
+        yield _sse("message_delta", {"delta": {"stop_reason": parada}, "usage": uso})
+        yield _sse("message_stop", {})
+
+    return StreamingResponse(gerar(), media_type="text/event-stream")
 
 
 def _rota_da_openai() -> APIRouter:

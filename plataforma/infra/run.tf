@@ -250,12 +250,34 @@ resource "google_cloud_run_v2_service" "agents" {
         name  = "LOG_LEVEL"
         value = "info"
       }
+      # Por onde vai o Claude (ADR 0019, `local.claude_pelo_vertex`): pelo Vertex AI, com a conta
+      # de serviço e sem chave (os agentes recusam a chave junto com o Vertex); ou pela API da
+      # Anthropic, com a chave do Secret Manager.
       env {
-        name = "ANTHROPIC_API_KEY"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.this["anthropic-api-key"].secret_id
-            version = "2"
+        name  = "AGENTS_LLM_PROVEDOR"
+        value = local.claude_pelo_vertex ? "vertex" : "anthropic"
+      }
+      dynamic "env" {
+        for_each = {
+          for nome, valor in {
+            AGENTS_VERTEX_PROJETO = local.project
+            AGENTS_VERTEX_REGIAO  = local.vertex_regiao
+          } : nome => valor if local.claude_pelo_vertex
+        }
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+      dynamic "env" {
+        for_each = local.claude_pelo_vertex ? [] : ["ANTHROPIC_API_KEY"]
+        content {
+          name = env.value
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.this["anthropic-api-key"].secret_id
+              version = "2"
+            }
           }
         }
       }
@@ -284,6 +306,7 @@ resource "google_cloud_run_v2_service" "agents" {
   depends_on = [
     google_secret_manager_secret_iam_member.agents,
     google_secret_manager_secret_iam_member.agents_openai,
+    google_project_iam_member.agents_vertex,
   ]
 }
 

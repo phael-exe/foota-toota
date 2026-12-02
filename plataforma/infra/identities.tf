@@ -86,6 +86,15 @@ resource "google_secret_manager_secret_iam_member" "agents_openai" {
   member    = google_service_account.agents.member
 }
 
+# O Claude pelo Vertex AI (ADR 0019): os agentes chamam o rawPredict dos modelos da Anthropic no
+# projeto. A leitura da chave da Anthropic fica, para o rollback não depender de IAM.
+resource "google_project_iam_member" "agents_vertex" {
+  count   = local.claude_pelo_vertex ? 1 : 0
+  project = local.project
+  role    = "roles/aiplatform.user"
+  member  = google_service_account.agents.member
+}
+
 # Deploy (ADR 0005): envia imagens, publica no Cloud Run e age só como as contas dos serviços.
 resource "google_artifact_registry_repository_iam_member" "deployer_writer" {
   repository = google_artifact_registry_repository.soccer_hub.name

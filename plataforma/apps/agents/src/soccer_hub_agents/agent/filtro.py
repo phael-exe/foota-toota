@@ -135,7 +135,7 @@ def _classificador(settings: Settings) -> BaseChatModel:
         "max_tokens": MAX_TOKENS_DO_CLASSIFICADOR,
         "tempo_limite": TEMPO_LIMITE_SEGUNDOS,
     }
-    if settings.ANTHROPIC_API_KEY or settings.AGENTS_LLM_URL:
+    if settings.com_claude:
         return criar_claude(settings, modelo=MODELO_DO_CLASSIFICADOR, **comum)
     return criar_openai(settings, **comum)
 
