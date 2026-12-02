@@ -1,86 +1,89 @@
 #!/usr/bin/env bash
-# Deploy do Foota Toota Ingestion no Google Cloud Run Jobs + Cloud Scheduler
-# Executa de forma 100% serverless, sem VMs 24/7 (Custo R$ 0,00 no Free Tier).
+# Publica a coleta de notícias (scripts/fetch_news.py, imagem do Dockerfile da raiz) como o Cloud Run
+# Job foota-toota-news-job, que o DAG coleta_noticias executa às 06:00 UTC. Cria também um Cloud
+# Scheduler de reserva no mesmo horário, para quando o Airflow não está no ar: com ele no ar,
+# pause a reserva, senão as notícias são coletadas duas vezes.
+#
+#   scripts/deploy_cloud_run_job.sh            # build e deploy
+#   scripts/deploy_cloud_run_job.sh pausar     # pausa o agendamento de reserva
+#   scripts/deploy_cloud_run_job.sh retomar    # retoma o agendamento de reserva
+#   scripts/deploy_cloud_run_job.sh rodar      # executa o job agora
+#
+# As APIs (Cloud Run, Scheduler, Cloud Build) e o papel run.invoker da conta padrão do Compute,
+# que o agendamento usa, vêm da infraestrutura do projeto, como nos outros jobs.
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(cd "$(dirname "$0")/.." && pwd)"
 
-if [ -f "$ROOT_DIR/.env" ]; then
+if [ -f "$root/.env" ]; then
     set -a
     # shellcheck disable=SC1091
-    . "$ROOT_DIR/.env"
+    . "$root/.env"
     set +a
 fi
 
+: "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
+: "${GCS_BUCKET:?set GCS_BUCKET in .env}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
-if [[ "$GCLOUD" == /* ]]; then
-    PATH="$(dirname "$GCLOUD"):$PATH"
-    export PATH
-fi
+# GCP_REGION do .env é a localização do BigQuery (US), não uma região do Cloud Run
+REGIAO=us-central1
+JOB=foota-toota-news-job
+AGENDA=foota-toota-daily-run
+# Artifact Registry (o repositório foota-toota, o mesmo da API do modelo): o gcr.io foi descontinuado
+IMAGEM="$REGIAO-docker.pkg.dev/$GCP_PROJECT_ID/foota-toota/$JOB:latest"
+project="--project=$GCP_PROJECT_ID"
+location="--location=$REGIAO"
 
-PROJECT_ID="${GCP_PROJECT_ID:?GCP_PROJECT_ID não definido no .env}"
-BUCKET="${GCS_BUCKET:?GCS_BUCKET não definido no .env}"
-REGION="${GCP_REGION:-us-central1}"
-JOB_NAME="foota-toota-news-job"
-IMAGE_TAG="gcr.io/${PROJECT_ID}/foota-toota-ingestion:latest"
+case "${1:-deploy}" in
+    pausar)
+        "$GCLOUD" scheduler jobs pause "$AGENDA" "$location" "$project"
+        exit 0
+        ;;
+    retomar)
+        "$GCLOUD" scheduler jobs resume "$AGENDA" "$location" "$project"
+        exit 0
+        ;;
+    rodar)
+        "$GCLOUD" run jobs execute "$JOB" --region="$REGIAO" "$project"
+        exit 0
+        ;;
+    deploy) ;;
+    *)
+        echo "uso: $0 [deploy|pausar|retomar|rodar]" >&2
+        exit 2
+        ;;
+esac
 
-echo "=== [1/4] Habilitando APIs necessárias no GCP ==="
-gcloud services enable \
-    run.googleapis.com \
-    cloudscheduler.googleapis.com \
-    cloudbuild.googleapis.com \
-    artifactregistry.googleapis.com \
-    --project="${PROJECT_ID}"
+echo "=== imagem $IMAGEM"
+"$GCLOUD" builds submit "$root" --tag="$IMAGEM" "$project"
 
-echo "=== [2/4] Construindo imagem Docker via Cloud Build ==="
-gcloud builds submit "$ROOT_DIR" \
-    --tag="${IMAGE_TAG}" \
-    --project="${PROJECT_ID}"
-
-echo "=== [3/4] Criando / Atualizando Cloud Run Job ==="
-gcloud run jobs deploy "${JOB_NAME}" \
-    --image="${IMAGE_TAG}" \
-    --region="${REGION}" \
-    --project="${PROJECT_ID}" \
-    --set-env-vars="GCP_PROJECT_ID=${PROJECT_ID},GCS_BUCKET=${BUCKET},GCP_REGION=${REGION}" \
+echo "=== Cloud Run Job $JOB"
+# --update-env-vars mantém o que já estava no job (as chaves) e só troca estes
+"$GCLOUD" run jobs deploy "$JOB" \
+    --image="$IMAGEM" \
+    --region="$REGIAO" \
+    --update-env-vars="GCP_PROJECT_ID=$GCP_PROJECT_ID,GCS_BUCKET=$GCS_BUCKET" \
     --memory=512Mi \
     --cpu=1 \
     --max-retries=1 \
-    --task-timeout=300s
+    --task-timeout=300s \
+    "$project"
 
-echo "=== [4/4] Configurando agendamento diário no Cloud Scheduler (1x ao dia às 06:00 UTC) ==="
-# Obtém a conta de serviço padrão do projeto para disparar o Job autenticado
-PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)')"
-SA_EMAIL="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
-
-# Garante permissão de invocador do Cloud Run para a conta de serviço
-gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
-    --member="serviceAccount:${SA_EMAIL}" \
-    --role="roles/run.invoker" >/dev/null 2>&1 || true
-
-SCHEDULER_NAME="foota-toota-daily-run"
-if gcloud scheduler jobs describe "${SCHEDULER_NAME}" --location="${REGION}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
-    echo "  ✓ Atualizando Cloud Scheduler existente..."
-    gcloud scheduler jobs update http "${SCHEDULER_NAME}" \
-        --location="${REGION}" \
-        --project="${PROJECT_ID}" \
-        --schedule="0 6 * * *" \
-        --uri="https://${REGION}-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/${PROJECT_ID}/jobs/${JOB_NAME}:run" \
-        --http-method=POST \
-        --oauth-service-account-email="${SA_EMAIL}"
+echo "=== agendamento de reserva $AGENDA (06:00 UTC, como o DAG coleta_noticias)"
+numero="$("$GCLOUD" projects describe "$GCP_PROJECT_ID" --format='value(projectNumber)')"
+conta="$numero-compute@developer.gserviceaccount.com"
+uri="https://$REGIAO-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/$GCP_PROJECT_ID/jobs/$JOB:run"
+if "$GCLOUD" scheduler jobs describe "$AGENDA" "$location" "$project" >/dev/null 2>&1; then
+    acao=update
 else
-    echo "  ✓ Criando novo Cloud Scheduler..."
-    gcloud scheduler jobs create http "${SCHEDULER_NAME}" \
-        --location="${REGION}" \
-        --project="${PROJECT_ID}" \
-        --schedule="0 6 * * *" \
-        --uri="https://${REGION}-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/${PROJECT_ID}/jobs/${JOB_NAME}:run" \
-        --http-method=POST \
-        --oauth-service-account-email="${SA_EMAIL}"
+    acao=create
 fi
+"$GCLOUD" scheduler jobs "$acao" http "$AGENDA" "$location" "$project" \
+    --schedule="0 6 * * *" \
+    --time-zone=UTC \
+    --uri="$uri" \
+    --http-method=POST \
+    --oauth-service-account-email="$conta"
 
-echo
-echo "🎉 Cloud Run Job e agendamento configurados com sucesso!"
-echo "Para disparar uma execução manual de teste imediatamente:"
-echo "  gcloud run jobs execute ${JOB_NAME} --region=${REGION} --project=${PROJECT_ID}"
-
+echo "com o Airflow no ar: $0 pausar"
+echo "para rodar agora: $0 rodar"
