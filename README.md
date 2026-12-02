@@ -519,7 +519,7 @@ do cliente aceitam o prefixo `PITCHSIDE_` e as da aplicação o prefixo
 | `stats/` | Imagem e deploy do Job diário de estatísticas de times e jogadores |
 | `treino/` | Imagem e deploy do Job de retreino semanal dos modelos |
 | `noticias/` | Imagem e deploy do Job diário de notícias |
-| `resumos/` | Imagem e deploy do Job que resume as notícias com o Claude (Vertex AI) |
+| `resumos/` | Imagem e deploy do Job que resume as notícias com o Claude (API da Anthropic) |
 | `orquestracao/` | Airflow: DAGs, docker compose, VM, alerta, aviso, métricas e painel |
 | `modelo/` | API, treino, Dockerfile e deploy no Cloud Run |
 | `infra/` | Preparo do projeto feito à mão: federação do CI (`ci.sh`), segredos (`segredos.sh`) e a leitura das chaves pelos deploys |

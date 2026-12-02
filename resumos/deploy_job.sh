@@ -6,15 +6,17 @@
 # uma execução a mais).
 #
 #   resumos/deploy_job.sh             # build e deploy
-#   resumos/deploy_job.sh habilitar   # uma vez, com papel de admin: o Vertex AI para o job
+#   resumos/deploy_job.sh habilitar   # só para RESUMOS_PROVEDOR=vertex: o Vertex AI para o job
 #   resumos/deploy_job.sh pausar      # pausa o agendamento de reserva
 #   resumos/deploy_job.sh retomar     # retoma o agendamento de reserva
 #   resumos/deploy_job.sh rodar       # executa o job agora
 #
-# O job chama o Claude pelo Vertex AI com a conta padrão do Compute, como os outros jobs. Antes da
-# primeira execução: `habilitar` liga a API do Vertex AI e dá à conta o papel aiplatform.user, e o
-# Claude Haiku 5.5 precisa estar habilitado no Model Garden do projeto (console do Vertex AI, aceitando
-# os termos da Anthropic). O CD só faz o deploy: a conta dele não tem papel para mexer em IAM.
+# O job chama o Claude pela API da Anthropic, como os agentes da plataforma, com a chave do segredo
+# anthropic-api-key: `infra/segredos.sh` cria o segredo e `infra/segredos.sh valor anthropic-api-key`
+# grava a chave. Sem versão no segredo, o deploy segue sem a chave e o job falha até ela chegar.
+# O Vertex AI fica de reserva (RESUMOS_PROVEDOR=vertex, posto à mão no job): pede `habilitar`, o
+# Claude habilitado no Model Garden e cota do modelo, que um projeto novo começa com 0. O CD só faz
+# o deploy: a conta dele não tem papel para mexer em IAM.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -68,9 +70,22 @@ trap 'rm -rf "$contexto"' EXIT
 echo "=== imagem $IMAGEM"
 "$GCLOUD" builds submit "$contexto" --tag="$IMAGEM" "$project"
 
+# A chave vem só do Secret Manager, nunca do .env. O segredo sem versão não para o deploy (o CD
+# publica o job antes de a chave existir): só deixa o job sem ela.
+segredo=anthropic-api-key
+chave=()
+if [ "$("$GCLOUD" secrets versions describe latest --secret="$segredo" "$project" \
+    --format='value(state)' 2>/dev/null || true)" = ENABLED ]; then
+    chave=("--update-secrets=ANTHROPIC_API_KEY=$segredo:latest")
+else
+    echo "aviso: o segredo $segredo não tem versão ativa; o job vai sem ANTHROPIC_API_KEY" \
+        "(infra/segredos.sh valor $segredo)" >&2
+fi
+
 echo "=== Cloud Run Job $JOB"
-# --update-env-vars mantém o que já estava no job e só troca estes. O RESUMOS_MODELO, o
-# RESUMOS_VERTEX_PROJETO e o RESUMOS_VERTEX_REGIAO têm padrão no script e podem ser postos à mão.
+# --update-env-vars mantém o que já estava no job e só troca estes. O RESUMOS_PROVEDOR, o
+# RESUMOS_MODELO, o RESUMOS_VERTEX_PROJETO e o RESUMOS_VERTEX_REGIAO têm padrão no script e podem
+# ser postos à mão.
 "$GCLOUD" run jobs deploy "$JOB" \
     --image="$IMAGEM" \
     --region="$REGIAO" \
@@ -79,6 +94,7 @@ echo "=== Cloud Run Job $JOB"
     --cpu=1 \
     --max-retries=1 \
     --task-timeout=900s \
+    ${chave[@]+"${chave[@]}"} \
     "$project"
 
 echo "=== agendamento de reserva $AGENDA (06:30 UTC, depois da coleta das 06:00)"

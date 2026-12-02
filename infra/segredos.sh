@@ -8,8 +8,8 @@
 # Criar o segredo e gravar a versão pede roles/editor; a permissão de leitura (secretAccessor) para
 # a conta dos jobs pede quem administra o IAM do projeto. O valor nunca passa pela linha de comando
 # nem pelo histórico do shell: é lido do terminal (ou de um pipe) e vai pelo stdin do gcloud.
-# Depois de gravar, rode o deploy do job (batch/, stats/, streaming/) para ele trocar a variável
-# literal pelo segredo.
+# Depois de gravar, rode o deploy do job (batch/, stats/, streaming/, resumos/) para ele trocar a
+# variável literal pelo segredo.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,8 +20,9 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 : "${GCP_PROJECT_ID:?defina GCP_PROJECT_ID em config/gcp.env}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 project="--project=$GCP_PROJECT_ID"
-# FOOTBALLDATA_API_KEY (batch, stats, coletor) e BIGBALLSDATA_API_KEY (stats)
-SEGREDOS=(footballdata-api-key bigballsdata-api-key)
+# FOOTBALLDATA_API_KEY (batch, stats, coletor), BIGBALLSDATA_API_KEY (stats) e ANTHROPIC_API_KEY
+# (resumos)
+SEGREDOS=(footballdata-api-key bigballsdata-api-key anthropic-api-key)
 
 case "${1:-acesso}" in
     valor)

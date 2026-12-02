@@ -2,16 +2,20 @@
 """Resumos de uma linha das notícias, para o letreiro da plataforma.
 
 Roda depois da coleta de notícias (DAG coleta_noticias): lê do bronze.news_rss
-as notícias dos últimos dias que ainda não têm resumo, pede ao Claude pelo
-Vertex AI uma frase de no máximo MAX_TOKENS tokens para cada uma e grava em
-bronze.news_summaries. Cada notícia é resumida uma vez só; o
-silver.news_articles leva o resumo na coluna ticker_summary, que a exportação
-pública já publica.
+as notícias dos últimos dias que ainda não têm resumo, pede ao Claude (pela
+API da Anthropic ou pelo Vertex AI) uma frase de no máximo MAX_TOKENS tokens
+para cada uma e grava em bronze.news_summaries. Cada notícia é resumida uma vez
+só; o silver.news_articles leva o resumo na coluna ticker_summary, que a
+exportação pública já publica.
 
 Quando o resumo bate no limite de tokens (a frase sairia cortada) ou o modelo
 recusa, o letreiro mostra o título: a linha é gravada com origem "titulo".
 Uma chamada que falha (rede, cota) não grava nada, e a notícia volta na
 próxima execução.
+
+O provedor vem de RESUMOS_PROVEDOR: "anthropic" (o padrão, com a chave em
+ANTHROPIC_API_KEY, como os agentes da plataforma) ou "vertex" (sem chave, com a
+conta do job, mas só com cota do Claude no Vertex AI do projeto).
 
     python scripts/resumir_noticias.py
 """
@@ -44,6 +48,7 @@ CORPO_MAX = 4000
 PARALELO = 8
 
 TABELA = "news_summaries"
+PROVEDORES = ("anthropic", "vertex")
 
 SISTEMA = (
     "Você escreve o letreiro de notícias de um site de futebol. Para a notícia "
@@ -138,10 +143,33 @@ def resumo_da_resposta(noticia: Noticia, resposta) -> Resumo:
     return Resumo(noticia.article_id, noticia.titulo, "titulo")
 
 
-def chamador_do_claude(projeto: str, regiao: str, modelo: str) -> Chamar:
+def cliente_do_claude(env: dict[str, str]):
+    """O cliente do SDK da Anthropic para o provedor de RESUMOS_PROVEDOR."""
     import anthropic
 
-    cliente = anthropic.AnthropicVertex(project_id=projeto, region=regiao)
+    provedor = env.get("RESUMOS_PROVEDOR") or "anthropic"
+    if provedor not in PROVEDORES:
+        raise SystemExit(
+            f"RESUMOS_PROVEDOR={provedor}: use {' ou '.join(PROVEDORES)}"
+        )
+    if provedor == "vertex":
+        # O Claude pode vir de outro projeto que tenha cota do modelo no Vertex
+        return anthropic.AnthropicVertex(
+            project_id=env.get("RESUMOS_VERTEX_PROJETO")
+            or env["GCP_PROJECT_ID"],
+            region=env.get("RESUMOS_VERTEX_REGIAO") or "global",
+        )
+    chave = env.get("ANTHROPIC_API_KEY")
+    if not chave:
+        raise SystemExit(
+            "falta ANTHROPIC_API_KEY: o segredo anthropic-api-key"
+            " (infra/segredos.sh)"
+        )
+    return anthropic.Anthropic(api_key=chave)
+
+
+def chamador_do_claude(cliente, modelo: str) -> Chamar:
+    import anthropic
 
     def chamar(noticia: Noticia) -> Resumo | None:
         try:
@@ -197,9 +225,8 @@ def linhas(resumos: list[Resumo], modelo: str) -> list[dict]:
 def main() -> int:
     env = carregar_ambiente()
     projeto = env["GCP_PROJECT_ID"]
-    # O Claude pode vir de outro projeto que tenha o modelo habilitado no Vertex
-    projeto_vertex = env.get("RESUMOS_VERTEX_PROJETO") or projeto
-    regiao = env.get("RESUMOS_VERTEX_REGIAO") or "global"
+    # Antes do BigQuery: sem chave, o job falha logo e o alerta do DAG avisa
+    cliente = cliente_do_claude(env)
     modelo = env.get("RESUMOS_MODELO") or MODELO
 
     from google.cloud import bigquery
@@ -220,9 +247,7 @@ def main() -> int:
     if not pendentes:
         return 0
 
-    resumos = resumir(
-        pendentes, chamador_do_claude(projeto_vertex, regiao, modelo)
-    )
+    resumos = resumir(pendentes, chamador_do_claude(cliente, modelo))
     do_claude = sum(1 for r in resumos if r.origem == "claude")
     print(
         f"  ✓ {do_claude} resumos do Claude, {len(resumos) - do_claude} pelo "

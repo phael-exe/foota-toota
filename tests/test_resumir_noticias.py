@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "scripts"))
@@ -128,3 +130,43 @@ def test_o_silver_leva_o_resumo_e_o_batch_cria_a_tabela_antes():
     assert batch.index("56_create_table_news_summaries.sql") < batch.index(
         "02_silver"
     )
+
+
+class _Cliente:
+    def __init__(self, **kw):
+        self.kw = kw
+
+
+@pytest.fixture
+def sdk(monkeypatch):
+    """Um `anthropic` falso: o SDK só vai na imagem do job, não nos testes."""
+    falso = SimpleNamespace(
+        Anthropic=type("Anthropic", (_Cliente,), {}),
+        AnthropicVertex=type("AnthropicVertex", (_Cliente,), {}),
+    )
+    monkeypatch.setitem(sys.modules, "anthropic", falso)
+    return falso
+
+
+def test_o_provedor_padrao_e_a_api_da_anthropic_com_a_chave(sdk):
+    cliente = rn.cliente_do_claude({"ANTHROPIC_API_KEY": "chave-de-teste"})
+    assert isinstance(cliente, sdk.Anthropic)
+    assert cliente.kw == {"api_key": "chave-de-teste"}
+
+
+def test_sem_chave_o_job_para_antes_de_chamar(sdk):
+    with pytest.raises(SystemExit, match="ANTHROPIC_API_KEY"):
+        rn.cliente_do_claude({})
+
+
+def test_o_vertex_usa_o_projeto_do_job_sem_chave(sdk):
+    cliente = rn.cliente_do_claude(
+        {"RESUMOS_PROVEDOR": "vertex", "GCP_PROJECT_ID": "p"}
+    )
+    assert isinstance(cliente, sdk.AnthropicVertex)
+    assert cliente.kw == {"project_id": "p", "region": "global"}
+
+
+def test_um_provedor_desconhecido_para_o_job(sdk):
+    with pytest.raises(SystemExit, match="RESUMOS_PROVEDOR"):
+        rn.cliente_do_claude({"RESUMOS_PROVEDOR": "openai"})
