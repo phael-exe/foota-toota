@@ -158,7 +158,24 @@ existem e o ramo sem odds se faltam. Uma versão nova só é promovida se, em
 loss e o modelo em produção, com e sem as odds. A versão aprovada é registrada
 no Vertex AI Model Registry com o alias `campeao`, e cada execução, aprovada ou
 não, vira um run no Vertex AI Experiments. O retreino roda toda segunda pelo
-Airflow (`treino_semanal`, Cloud Run Job `foota-toota-treino`).
+Airflow (`treino_semanal`, Cloud Run Job `foota-toota-treino`), só depois da
+exportação do dia, e também quando o campeão de uma liga degrada em produção.
+
+O ciclo é automático de ponta a ponta (nível 1 de maturidade de MLOps):
+
+- **dados novos → predição nova:** o `batch_diario` atualiza a gold e, quando a
+  API já a relê, prevê de novo os jogos dos próximos 7 dias e reexporta as
+  predições;
+- **monitoramento:** cada publicação dispara o `monitoramento_modelo`, que
+  avalia o campeão de cada liga nos últimos 100 jogos que ele previu antes do
+  início. Degradou quando os resultados surpreendem o modelo mais do que ele
+  mesmo previa (z > 2,33 da log loss contra a entropia das próprias
+  predições) ou quando ele fica pior que as frequências, com pelo menos 50
+  jogos. A métrica de cada liga vai para o log `foota-toota-desempenho`;
+- **degradação → retreino:** a liga degradada dispara o `treino_semanal` só
+  com ela (no máximo uma vez a cada 7 dias), e o portão de promoção decide;
+- **modelo novo → predição nova:** o fim do retreino espera a API trocar de
+  versão e prevê de novo os próximos jogos.
 
 Os campeões em `TEST`, as partidas que nenhuma escolha viu, ao lado dos
 baselines e do mercado (as odds de fechamento, sem a margem da casa), o teto
@@ -204,8 +221,9 @@ dados:
 | `streaming_janela` | a cada 15 min | liga o Dataflow de 1 h antes de um jogo até 3 h depois e o drena fora da janela |
 | `coleta_noticias` | 06:00 UTC | notícias para o bronze |
 | `stats_diario` | 07:00 UTC | estatísticas de times e jogadores, silver/gold e bucket |
-| `batch_diario` | 09:00 UTC | repredição, batch completo e bucket; espera a plataforma carregar e registra o aviso no log |
-| `treino_semanal` | segunda 10:00 UTC | retreino das 9 ligas, com promoção só de quem bate o campeão |
+| `batch_diario` | 09:00 UTC | batch completo e bucket, depois a repredição com a gold nova; espera a plataforma carregar e registra o aviso no log |
+| `treino_semanal` | segunda 10:00 UTC, ou pelo monitoramento | espera a gold do dia, retreina (todas ou as ligas degradadas), promove só quem bate o campeão e prevê de novo |
+| `monitoramento_modelo` | a cada publicação do batch | desempenho ao vivo do campeão de cada liga; dispara o retreino da liga que degradou |
 | `saude` | a cada 15 min | API, execuções dos Jobs, Dataflow, atraso evento→predição, idade do bucket |
 | `disparar_eventos` | manual | replay de rodadas jogadas, para a demo (só temporadas fora do treino) |
 | `dataflow_liga_desliga` | manual | liga ou drena o streaming à mão; a janela não desliga o que foi ligado à mão |
@@ -320,9 +338,14 @@ Para manter as partidas em dia, `scripts/atualizar_partidas.sh` coleta de
 novo o Football-Data.org e o Football-Data.co.uk, leva as notícias do bucket
 para o bronze, reconstrói a silver e a gold e reexporta as tabelas públicas.
 `batch/deploy_job.sh` publica esse script como o Cloud Run Job
-`foota-toota-batch`, que o DAG `batch_diario` executa todo dia. O Job começa
-prevendo de novo os jogos dos próximos 7 dias (`scripts/repredizer.py`), para
-a predição que a plataforma mostra levar as odds que saíram desde a véspera.
+`foota-toota-batch`, que o DAG `batch_diario` executa todo dia no modo
+`dados`. Quando a API já relê a gold nova, o DAG roda o mesmo Job no modo
+`repredizer`: prevê de novo os jogos dos próximos 7 dias
+(`scripts/repredizer.py`) e exporta só as predições
+(`exportar_tabelas_publicas.sh --so-predicoes`), para a predição que a
+plataforma mostra levar os resultados da noite, o Elo e as odds de hoje. Sem
+argumento (o agendamento de reserva, sem Airflow), o script prevê antes da
+coleta, com a gold da véspera.
 
 | Pasta | O que cria |
 | --- | --- |

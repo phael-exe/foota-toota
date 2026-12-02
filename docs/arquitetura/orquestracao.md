@@ -28,8 +28,9 @@ roda e confere se deu certo.
 | `streaming_janela` | a cada 15 min | Lê em `gold.partidas_atual` o início dos jogos não encerrados dessas ligas. Janela aberta (um jogo começa em até 1 h ou começou há menos de 3 h) e nenhum job: sobe o Dataflow com o rótulo `ligado_por=janela` e deixa 1 instância quente na API. Janela fechada e o job é da janela: drena e volta a API para 0 | Erro ao consultar, lançar, drenar ou mudar a escala |
 | `coleta_noticias` | 06:00 UTC | Executa o Job `foota-toota-news-job` (notícias para o bronze) | Execução do Job com erro, depois de 1 nova tentativa |
 | `stats_diario` | 07:00 UTC | Executa o Job `foota-toota-stats-job`: coleta estatísticas de times e jogadores (Big Balls Data Top-5 incremental, Football-Data.org elencos/artilheiros das 10 ligas e FPL), reconstrói silver/gold de estatísticas e reexporta o bucket | Job com erro (sem nova tentativa, para preservar as cotas das APIs) |
-| `batch_diario` | 09:00 UTC | Executa o Job `foota-toota-batch`, que atualiza o batch e reexporta o bucket público. Depois espera a plataforma carregar a versão nova e registra o aviso no log | Job com erro (sem nova tentativa: a coleta gasta a cota do Football-Data.org), manifesto na mesma versão depois do job, ou a plataforma sem a versão nova em 60 min |
-| `treino_semanal` | segunda 10:00 UTC | Executa o Job `foota-toota-treino` (`modelo/treinar.py`): treina as 9 ligas, promove no Model Registry só a versão que bate o "sempre mandante", as frequências e o campeão atual, com e sem odds, e grava cada liga no Vertex AI Experiments | Job com erro. Liga reprovada não é falha: é um resultado previsto, e fica no Experiments |
+| `batch_diario` | 09:00 UTC | Executa o Job `foota-toota-batch` no modo `dados`, que atualiza o batch e reexporta o bucket público, e emite o ativo do bucket. Quando a API já relê a gold nova, roda o mesmo Job no modo `repredizer`. Em paralelo, espera a plataforma carregar a versão nova e registra o aviso no log | Job com erro (sem nova tentativa: a coleta gasta a cota do Football-Data.org), manifesto na mesma versão depois do job, repredição com erro depois de 1 nova tentativa, ou a plataforma sem a versão nova em 60 min |
+| `treino_semanal` | segunda 10:00 UTC, ou disparado pelo `monitoramento_modelo` | Espera a exportação do dia no bucket, executa o Job `foota-toota-treino` (`modelo/treinar.py`) com as ligas do parâmetro `ligas` (vazio é todas), promove no Model Registry só a versão que bate o "sempre mandante", as frequências e o campeão atual, com e sem odds, grava cada liga no Vertex AI Experiments e, 11 min depois, prevê de novo os próximos jogos | Bucket sem a exportação do dia em 3 h, liga desconhecida no parâmetro ou Job com erro. Liga reprovada não é falha: é um resultado previsto, e fica no Experiments |
+| `monitoramento_modelo` | a cada publicação do `batch_diario` (ativo `gs://foota-toota-505511/_manifest.json`) | Mede o campeão de cada liga nos jogos encerrados que ele previu antes do início, grava as métricas no log `foota-toota-desempenho` e dispara o `treino_semanal` com as ligas que degradaram | Erro ao consultar o BigQuery ou ao disparar. Liga degradada não é falha: vira retreino |
 | `disparar_eventos` | manual | Gera os eventos da demo: executa o coletor em modo `replay` com competição, temporada, rodadas e intervalo como parâmetros | Temporada dentro de TRAIN/EVAL do modelo, rodadas malformadas ou rodada sem partidas no bronze |
 | `saude` | a cada 15 min | Confere a API (`/health`), as execuções dos Jobs, o job do Dataflow e o atraso entre evento e predição | Qualquer uma das checagens abaixo |
 | `dataflow_liga_desliga` | manual | `ligar`: sobe o streaming pelo Flex Template (rótulo `ligado_por=manual`) e deixa a API com 1 instância quente. `desligar`: drena o job e volta a API para 0. A janela nunca desliga um job ligado aqui | Erro ao lançar, drenar ou mudar a escala |
@@ -61,9 +62,11 @@ arquivos no lugar. A plataforma carrega 12 arquivos (`TABELAS_PLATAFORMA` em
 | Task | O que faz |
 | --- | --- |
 | `versao_anterior` | Lê a versão publicada antes de rodar |
-| `atualizar` | Executa o Job `foota-toota-batch` ([`scripts/atualizar_partidas.sh`](../../scripts/atualizar_partidas.sh)). Ele começa prevendo de novo os jogos dos próximos 7 dias com a gold da véspera (`scripts/repredizer.py`, em `stream.predicoes_lote`). Depois faz a coleta do Football-Data.org e do Football-Data.co.uk (com as odds dos próximos jogos), leva as notícias do bucket para o bronze, reconstrói silver e gold com as checagens e exporta. Uma checagem que falha para o job antes da exportação, e a plataforma continua com a versão anterior |
-| `versao_nova` | Confere que o manifesto mudou de versão |
-| `plataforma_carregou` | Sensor: a cada 2 min, pergunta a versão a `GET /api/futebol/versao` da plataforma, até ela ser a nova. A própria consulta é a requisição que faz a plataforma reler o manifesto |
+| `atualizar` | Executa o Job `foota-toota-batch` ([`scripts/atualizar_partidas.sh`](../../scripts/atualizar_partidas.sh)) no modo `dados`: a coleta do Football-Data.org e do Football-Data.co.uk (com as odds dos próximos jogos), as notícias do bucket para o bronze, silver e gold reconstruídas com as checagens e a exportação. Uma checagem que falha para o job antes da exportação, e a plataforma continua com a versão anterior |
+| `versao_nova` | Confere que o manifesto mudou de versão e emite o ativo do bucket público, que dispara o `monitoramento_modelo` |
+| `api_recarregou` | Sensor: espera 11 min desde a exportação. A API relê a gold a cada 10 min, na próxima requisição, então depois disso toda instância lê a gold nova no primeiro pedido |
+| `repredizer` | O mesmo Job no modo `repredizer`: prevê de novo os jogos dos próximos 7 dias (`scripts/repredizer.py`, em `stream.predicoes_lote`) e exporta só `gold/predictions.parquet`, com um manifesto que mantém as outras entradas. Não espera nem segura o aviso |
+| `plataforma_carregou` | Sensor: a cada 2 min, pergunta a versão a `GET /api/futebol/versao` da plataforma, até ela ser a nova ou uma mais nova (a da repredição). A própria consulta é a requisição que faz a plataforma reler o manifesto |
 | `avisar_time` | Grava no log `foota-toota-avisos` o que mudou (linhas por tabela que a plataforma lê). O e-mail desse aviso está desligado (veja abaixo) |
 
 As predições vão para a plataforma por `gold.predicoes_publicas`, com uma por jogo e no
@@ -71,6 +74,36 @@ As predições vão para a plataforma por `gold.predicoes_publicas`, com uma por
 jogo por jogar), mas a silver pode guardar o jogo encerrado com o id de outra fonte. A view
 `gold.partidas_ids` leva qualquer id, do batch (`silver.match_sources`) ou do stream, ao id da
 silver, e `gold.predicoes_avaliadas` usa o mesmo de-para para achar o resultado.
+
+### `treino_semanal` e `monitoramento_modelo`: o ciclo do modelo
+
+O retreino, a promoção e a repredição não dependem de ninguém. O `treino_semanal` roda toda
+segunda e quando o `monitoramento_modelo` o dispara:
+
+| Task | O que faz |
+| --- | --- |
+| `gold_do_dia` | Sensor: a cada 10 min, até 3 h, espera o `exported_at` do manifesto ter menos de 12 h. O treino lê a gold pública, e a de ontem repetiria o modelo de ontem |
+| `argumentos` | Valida o parâmetro `ligas` (vazio é todas) e monta `--ligas ...` para o Job |
+| `retreino` | Executa o Job `foota-toota-treino`, sem nova tentativa |
+| `fim_do_retreino`, `api_recarregou` | Espera 11 min: a API confere o alias `campeao` a cada 10 min, na próxima requisição |
+| `repredizer` | O Job do batch no modo `repredizer`. Sem promoção, refaz as mesmas predições: mais barato que perguntar ao Registry o que mudou |
+
+O `monitoramento_modelo` roda a cada publicação do batch ([consulta](../../orquestracao/dags/foota/sql/desempenho_modelo.sql), regras em [`foota/modelo.py`](../../orquestracao/dags/foota/modelo.py)):
+
+| Task | O que faz |
+| --- | --- |
+| `desempenho` | Por liga, os últimos 100 jogos encerrados com a predição que a plataforma mostrou (a última antes do início, `live` ou `lote`), só do campeão de hoje: acurácia, log loss, a log loss que o próprio modelo esperava (a entropia das predições), a das frequências desses jogos e os dois z. Grava uma entrada por liga no log `foota-toota-desempenho` |
+| `decidir` | Degradou, com pelo menos 50 jogos: a log loss passa da esperada com z > 2,33 (os resultados surpreendem o modelo mais do que ele previa: o mundo mudou desde o treino) ou é pior que a das frequências num teste pareado jogo a jogo com o mesmo limite. Cada liga retreina por desempenho no máximo uma vez a cada 7 dias (a Variable `foota_retreino_por_desempenho`): reprovado, o campeão fica e a degradação continua. Sem liga para retreinar, as tasks seguintes são puladas |
+| `retreinar` | Dispara o `treino_semanal` com `ligas` e o `motivo` |
+
+Um campeão recém-promovido começa sem jogos avaliados e só é julgado depois dos 50 primeiros.
+
+Para ver o ciclo ao vivo sem esperar uma degradação, dispare o `monitoramento_modelo` à mão com
+os parâmetros de demonstração: `forcar_ligas` (por exemplo `["epl"]`) retreina essas ligas como se
+tivessem degradado; `minimo` e `z_limite` baixam a exigência sobre os dados reais;
+`ignorar_intervalo` passa por cima dos 7 dias. Nada disso entra na Variable, e a execução pelo
+ativo usa sempre os valores de produção. O `treino_semanal` disparado continua exigindo a
+exportação do dia (menos de 12 h): fora da manhã, dispare o `batch_diario` antes.
 
 ## Observabilidade
 
@@ -125,7 +158,9 @@ gcloud logging read 'logName="projects/pdm-bia-505511/logs/foota-toota-avisos"' 
 | Publicar o Job `foota-toota-batch` e o agendamento de reserva | `batch/deploy_job.sh` |
 | Publicar o Job `foota-toota-stats-job` e o agendamento de reserva | `stats/deploy_job.sh` |
 | Publicar o Job de retreino `foota-toota-treino` | `treino/deploy_job.sh` |
-| Retreinar agora, fora do horário | `treino/deploy_job.sh rodar`, ou disparar o `treino_semanal` |
+| Retreinar agora, fora do horário | Disparar o `treino_semanal` (com `ligas` para só algumas), ou `treino/deploy_job.sh rodar` (sem a repredição depois) |
+| Prever de novo os próximos jogos agora | `gcloud run jobs execute foota-toota-batch --args=repredizer --region=us-central1` |
+| Liberar o retreino por desempenho de uma liga antes dos 7 dias | Apagar a liga da Variable `foota_retreino_por_desempenho` na interface do Airflow |
 | Métricas de log e o painel do Cloud Monitoring | `orquestracao/observabilidade.sh` |
 | Atualizar as estatísticas agora, fora do horário | `stats/deploy_job.sh rodar`, ou disparar o `stats_diario` |
 | Atualizar o batch e a plataforma agora, fora do horário | `batch/deploy_job.sh rodar`, ou disparar o `batch_diario` |
