@@ -69,3 +69,4 @@ O que melhora, o que piora e quais riscos ficam.
 | [0015](0015-conversas-do-chat-no-servidor.md)         | As conversas do chat guardadas no servidor, por conta                    | Aceito                               |
 | [0016](0016-so-as-predicoes-do-modelo.md)             | Só as predições do modelo, com a prova de que vieram antes do jogo       | Aceito                               |
 | [0017](0017-todas-as-ligas-do-bucket-sem-cair.md)     | Todas as ligas do bucket, sem um dado ruim derrubar a plataforma         | Aceito                               |
+| [0018](0018-banco-no-cloud-sql.md)                    | O Postgres no Cloud SQL, com PITR, e a VM só até a virada                | Proposto                             |

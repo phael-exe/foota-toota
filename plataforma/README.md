@@ -83,3 +83,9 @@ mostra as ligas do bucket do time de dados, com partidas, times, classificação
 predições do modelo (9 ligas com modelo na exportação de 30/11/2026). Tem login com Google, o time
 do coração e o chat "Perguntar", com guardrails, vídeos do YouTube e as conversas guardadas por
 conta. As decisões de cada parte estão nos ADRs 0009 a 0017.
+
+## Banco
+
+Em produção, o Postgres roda hoje numa VM (`infra/database.tf`). A ida para o Cloud SQL está pronta
+em `infra/cloudsql.tf` e espera a janela: o ADR [0018](docs/adr/0018-banco-no-cloud-sql.md) traz o
+passo a passo, da cópia à virada (`local.banco`) e à volta.
