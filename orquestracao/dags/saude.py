@@ -27,6 +27,7 @@ from foota.config import (
     JOB_BATCH,
     JOB_COLETOR,
     JOB_NOTICIAS,
+    JOB_RESUMOS,
     JOB_STATS,
     JOB_TREINO,
     PROJETO,
@@ -93,6 +94,7 @@ def saude():
         for job in (
             JOB_COLETOR,
             JOB_NOTICIAS,
+            JOB_RESUMOS,
             JOB_STATS,
             JOB_BATCH,
             JOB_TREINO,
