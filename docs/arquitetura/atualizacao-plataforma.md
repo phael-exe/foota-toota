@@ -1,6 +1,6 @@
 # Atualização de dados para a plataforma (Smart Soccer Hub)
 
-Guia direto para manter a plataforma sincronizada com os dados do Foota Toota — tanto na atualização diária (**bucket público**) quanto em **tempo real** (**BigQuery**).
+Guia direto para manter a plataforma sincronizada com os dados do Foota Toota pelo **bucket público**, que é o que ela lê. A leitura em tempo real pelo BigQuery (seção 3) foi avaliada e não foi adotada (ADR 0016 da plataforma).
 
 > **Situação dos dados na origem (conferida em 30/11/2026):**
 > - O bucket `gs://foota-toota-505511` é público (`HTTP 200` anônimo, `Cache-Control: no-cache`), com 12 ligas em `silver/matches.parquet`.
@@ -19,7 +19,7 @@ Os arquivos ficam públicos por HTTPS (sem conta no GCP), com `Cache-Control: no
 - **Manifesto:** `https://storage.googleapis.com/foota-toota-505511/_manifest.json`
 - **Arquivos:** `https://storage.googleapis.com/foota-toota-505511/<path>`
 
-O pipeline diário (`batch_diario`) roda todos os dias às **09:00 UTC** (**06:00 de Brasília**), grava todos os arquivos e só atualiza o `_manifest.json` por último. Depois disso, o Airflow consulta `GET /api/futebol/versao` da plataforma até ela acusar a versão nova e dispara o e-mail de aviso para o time.
+O pipeline diário (`batch_diario`) roda todos os dias às **09:00 UTC** (**06:00 de Brasília**), grava todos os arquivos e só atualiza o `_manifest.json` por último. Depois disso, o Airflow consulta `GET /api/futebol/versao` da plataforma até ela acusar a versão nova e grava o aviso no log `foota-toota-avisos` (o e-mail desse aviso está desligado).
 
 ### Passo a passo da sincronização
 
@@ -79,7 +79,9 @@ Ao conferir os dados no bucket e na plataforma, estes são os pontos para checar
 
 ---
 
-## 3. Tempo real na demo e em janela de jogo (BigQuery)
+## 3. Tempo real pelo BigQuery (não adotado)
+
+> **Não adotado.** A plataforma lê só o bucket público (ADRs 0010 e 0016 dela) e não tem acesso ao BigQuery. As consultas abaixo ficam como referência para o time de dados.
 
 O bucket público é atualizado no batch diário (e a plataforma relê o manifesto a cada 30 min). Para mostrar **eventos e predições em tempo real** (segundos após o Dataflow processar um evento no Pub/Sub), o backend da plataforma deve consultar o BigQuery no projeto **`pdm-bia-505511`**:
 

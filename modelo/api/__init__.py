@@ -35,6 +35,7 @@ from __future__ import annotations
 from .config import (
     CLASSES,
     DADOS,
+    DE_PARA_CLUBES,
     FEATURES,
     LIGAS,
     PIPELINE,
@@ -78,6 +79,7 @@ from .rotas import (
 __all__ = [
     "CLASSES",
     "DADOS",
+    "DE_PARA_CLUBES",
     "FEATURES",
     "LIGAS",
     "PIPELINE",

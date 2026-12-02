@@ -25,7 +25,7 @@ def existe(tabela: str, condicao: str = "true") -> bool:
 
 
 def test_o_manifesto_confere_com_os_arquivos() -> None:
-    manifesto = json.loads((AMOSTRA / "_manifest.json").read_text())
+    manifesto = json.loads((AMOSTRA / "_manifest.json").read_text(encoding="utf-8"))
     assert manifesto["version"] == AMOSTRA.name
     for arquivo in manifesto["files"]:
         linhas = contar(f"SELECT count(*) FROM '{AMOSTRA}/{arquivo['path']}'")

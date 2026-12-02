@@ -49,7 +49,7 @@ export function CabecalhoDoCelular() {
   return (
     <header className="flex items-center justify-between border-b border-line bg-surface-sunken px-4 py-2.5 lg:hidden">
       <Link href="/">
-        <Image src={simbolo} alt="Smart Soccer Hub, ir para o início" className="size-8" priority />
+        <Image src={simbolo} alt="Smart Soccer Hub, ir para o início" className="size-8" preload />
       </Link>
       <div ref={painel} className="relative">
         <button

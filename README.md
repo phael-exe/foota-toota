@@ -79,8 +79,10 @@ flowchart LR
 ### Batch
 
 1. **Bronze.** Os scripts de `scripts/` baixam cada fonte para `data/bronze/`
-   e sobem os arquivos para `gs://GCS_BUCKET/bronze/`. Em `sql/01_bronze`,
-   cada fonte vira uma tabela externa sobre o bucket e uma tabela nativa.
+   e sobem os arquivos para `gs://GCS_BUCKET_BRONZE/bronze/`, um bucket
+   privado (o público só recebe silver, gold e o manifesto). Em
+   `sql/01_bronze`, cada fonte vira uma tabela externa sobre o bucket e uma
+   tabela nativa.
 2. **Silver.** `sql/02_silver` monta o modelo canônico: partidas, clubes,
    jogadores, odds, estatísticas, classificação, notícias, transferências.
    Os ids de clube das várias fontes são unificados: `silver.team_map` liga
@@ -136,7 +138,7 @@ No BigQuery, três views juntam o histórico do batch com o stream:
 | View | O que mostra |
 | --- | --- |
 | `gold.partidas_unificadas` | Partidas da silver (`origem = 'batch'`) e o último estado de cada partida do stream (`origem = 'stream'`), com os mesmos ids de clube |
-| `gold.partidas_atual` | O estado mais recente de cada partida entre batch e stream ao vivo: o que a plataforma lê |
+| `gold.partidas_atual` | O estado mais recente de cada partida entre batch e stream ao vivo (a plataforma não lê o BigQuery: lê só o bucket público) |
 | `gold.predicoes` | Uma linha por predição, lida de `stream.partidas`, com `kickoff_utc` e a prova de que veio antes do jogo: `prevista_antes_do_jogo` (ao vivo) e `features_antes_do_jogo` (replay) |
 | `gold.predicoes_avaliadas` | Cada predição ao lado do resultado real, quando a partida termina, e se o modelo acertou |
 
@@ -158,7 +160,24 @@ existem e o ramo sem odds se faltam. Uma versão nova só é promovida se, em
 loss e o modelo em produção, com e sem as odds. A versão aprovada é registrada
 no Vertex AI Model Registry com o alias `campeao`, e cada execução, aprovada ou
 não, vira um run no Vertex AI Experiments. O retreino roda toda segunda pelo
-Airflow (`treino_semanal`, Cloud Run Job `foota-toota-treino`).
+Airflow (`treino_semanal`, Cloud Run Job `foota-toota-treino`), só depois da
+exportação do dia, e também quando o campeão de uma liga degrada em produção.
+
+O ciclo é automático de ponta a ponta (nível 1 de maturidade de MLOps):
+
+- **dados novos → predição nova:** o `batch_diario` atualiza a gold e, quando a
+  API já a relê, prevê de novo os jogos dos próximos 7 dias e reexporta as
+  predições;
+- **monitoramento:** cada publicação dispara o `monitoramento_modelo`, que
+  avalia o campeão de cada liga nos últimos 100 jogos que ele previu antes do
+  início. Degradou quando os resultados surpreendem o modelo mais do que ele
+  mesmo previa (z > 2,33 da log loss contra a entropia das próprias
+  predições) ou quando ele fica pior que as frequências, com pelo menos 50
+  jogos. A métrica de cada liga vai para o log `foota-toota-desempenho`;
+- **degradação → retreino:** a liga degradada dispara o `treino_semanal` só
+  com ela (no máximo uma vez a cada 7 dias), e o portão de promoção decide;
+- **modelo novo → predição nova:** o fim do retreino espera a API trocar de
+  versão e prevê de novo os próximos jogos.
 
 Os campeões em `TEST`, as partidas que nenhuma escolha viu, ao lado dos
 baselines e do mercado (as odds de fechamento, sem a margem da casa), o teto
@@ -204,8 +223,9 @@ dados:
 | `streaming_janela` | a cada 15 min | liga o Dataflow de 1 h antes de um jogo até 3 h depois e o drena fora da janela |
 | `coleta_noticias` | 06:00 UTC | notícias para o bronze |
 | `stats_diario` | 07:00 UTC | estatísticas de times e jogadores, silver/gold e bucket |
-| `batch_diario` | 09:00 UTC | repredição, batch completo e bucket; espera a plataforma carregar e registra o aviso no log |
-| `treino_semanal` | segunda 10:00 UTC | retreino das 9 ligas, com promoção só de quem bate o campeão |
+| `batch_diario` | 09:00 UTC | batch completo e bucket, depois a repredição com a gold nova; espera a plataforma carregar e registra o aviso no log |
+| `treino_semanal` | segunda 10:00 UTC, ou pelo monitoramento | espera a gold do dia, retreina (todas ou as ligas degradadas), promove só quem bate o campeão e prevê de novo |
+| `monitoramento_modelo` | a cada publicação do batch | desempenho ao vivo do campeão de cada liga; dispara o retreino da liga que degradou |
 | `saude` | a cada 15 min | API, execuções dos Jobs, Dataflow, atraso evento→predição, idade do bucket |
 | `disparar_eventos` | manual | replay de rodadas jogadas, para a demo (só temporadas fora do treino) |
 | `dataflow_liga_desliga` | manual | liga ou drena o streaming à mão; a janela não desliga o que foi ligado à mão |
@@ -285,7 +305,8 @@ Preencha o `.env`:
 | Variável | Para quê |
 | --- | --- |
 | `GCP_PROJECT_ID` | Projeto do BigQuery, Pub/Sub, Dataflow e do coletor |
-| `GCS_BUCKET` | Bucket do bronze e das tabelas públicas |
+| `GCS_BUCKET` | Bucket público: silver, gold e o manifesto |
+| `GCS_BUCKET_BRONZE` | Bucket privado do bronze e dos backups; sem ela, `<GCS_BUCKET>-raw` |
 | `FOOTBALLDATA_API_KEY` | Chave do Football-Data.org, usada pelo batch e pelo coletor |
 | `BIGBALLSDATA_API_KEY` | Chave da Big Balls Data |
 | `MODELO_PROJECT_ID` | Projeto dos modelos e da API; sem ela, vale `GCP_PROJECT_ID` |
@@ -303,11 +324,16 @@ gcloud auth login
 uv run python scripts/fetch_bronze.py                 # Football-Data.co.uk e .org, Brasileirão, RSS
 uv run python scripts/fetch_transfers_and_fantasy.py  # Transfermarkt, FPL, classificação
 cd sql
-./ingest.sh                   # captura da Big Balls (data/epl) -> gs://GCS_BUCKET
+./ingest.sh                   # captura da Big Balls (data/epl ou a cópia no bucket) -> gs://GCS_BUCKET_BRONZE
 ./run.sh [0-9]*               # bronze -> silver -> gold, com as regras de qualidade
 cd ..
 scripts/exportar_tabelas_publicas.sh                  # silver e gold -> bucket público
 ```
+
+A captura da Big Balls de 2026-09-08 fica guardada em
+`gs://GCS_BUCKET_BRONZE/captura/bigballs_20260908/` (os CSVs em `epl/` e o
+estado da coleta em `state/`): sem `data/epl` no disco, o `ingest.sh` copia
+de lá, sem baixar nada.
 
 `sql/run.sh` executa cada `.sql` na ordem das pastas, um statement por
 arquivo, trocando `PROJECT` e `BUCKET` pelos valores do `.env`. Aceita pastas
@@ -320,9 +346,14 @@ Para manter as partidas em dia, `scripts/atualizar_partidas.sh` coleta de
 novo o Football-Data.org e o Football-Data.co.uk, leva as notícias do bucket
 para o bronze, reconstrói a silver e a gold e reexporta as tabelas públicas.
 `batch/deploy_job.sh` publica esse script como o Cloud Run Job
-`foota-toota-batch`, que o DAG `batch_diario` executa todo dia. O Job começa
-prevendo de novo os jogos dos próximos 7 dias (`scripts/repredizer.py`), para
-a predição que a plataforma mostra levar as odds que saíram desde a véspera.
+`foota-toota-batch`, que o DAG `batch_diario` executa todo dia no modo
+`dados`. Quando a API já relê a gold nova, o DAG roda o mesmo Job no modo
+`repredizer`: prevê de novo os jogos dos próximos 7 dias
+(`scripts/repredizer.py`) e exporta só as predições
+(`exportar_tabelas_publicas.sh --so-predicoes`), para a predição que a
+plataforma mostra levar os resultados da noite, o Elo e as odds de hoje. Sem
+argumento (o agendamento de reserva, sem Airflow), o script prevê antes da
+coleta, com a gold da véspera.
 
 | Pasta | O que cria |
 | --- | --- |
@@ -444,9 +475,7 @@ curl -s -X POST https://modelo-api-6rohqft3pa-uc.a.run.app/predict \
 O serviço escala a zero: a primeira chamada depois de um tempo parado leva
 cerca de 25 segundos, porque carrega a gold e os modelos; as seguintes
 respondem em menos de meio segundo. Formatos das mensagens, tabelas e permissões estão
-em [docs/arquitetura/contratos.md](docs/arquitetura/contratos.md), e um
-roteiro de demonstração em
-[docs/arquitetura/demo-modelo.md](docs/arquitetura/demo-modelo.md).
+em [docs/arquitetura/contratos.md](docs/arquitetura/contratos.md).
 
 ### Cliente da API Big Balls
 
@@ -537,20 +566,28 @@ mudou:
 | `modelo/`, `treino/` | Cloud Run Job `foota-toota-treino` |
 | `modelo/` | Cloud Run `modelo-api` (imagem e revisão) |
 | `streaming/` | Cloud Run Job `foota-toota-coletor` |
+| `src/`, `scripts/`, `Dockerfile`, `pyproject.toml` | Cloud Run Job `foota-toota-news-job` |
 
 O GitHub entra no GCP sem chave de conta de serviço: o token OIDC do Actions
 vira credencial da conta `github-deployer` por Workload Identity Federation, e
 só para este repositório. A conta tem só os papéis de publicar. A
 infraestrutura (APIs, contas, IAM) segue nos `infra.sh` e no `deploy_api.sh`
 completo, rodados à mão. Nenhum segredo fica no GitHub: a chave do
-Football-Data.org mora só nos Jobs do Cloud Run, e o deploy a mantém. Para
-preparar uma vez:
+Football-Data.org e a da Big Balls moram no Secret Manager, e os Jobs as leem
+como variáveis de ambiente (`--update-secrets`). Para preparar uma vez:
 
 ```bash
 scripts/infra_ci.sh      # conta, federação e variáveis do repositório
+scripts/infra_segredos.sh                              # segredos e leitura pela conta dos jobs
+scripts/infra_segredos.sh valor footballdata-api-key   # o valor, lido sem eco
+scripts/infra_segredos.sh valor bigballsdata-api-key
 ```
 
-O Dataflow (Flex Template) e os DAGs na VM continuam com
+Com o segredo gravado, o próximo deploy de cada job troca a variável literal
+pelo segredo.
+
+As imagens vão para o Artifact Registry, no repositório `foota-toota` em `us-central1`
+(o `gcr.io` foi descontinuado). O Dataflow (Flex Template) e os DAGs na VM continuam com
 `streaming/dataflow.sh template` e `orquestracao/vm.sh enviar`.
 
 ## Licença

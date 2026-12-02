@@ -622,7 +622,11 @@ def fetch_news_rss(client: httpx.Client, state: dict) -> int:
 
 
 def sync_to_gcs(env: dict[str, str]) -> bool:
-    bucket = env.get("GCS_BUCKET")
+    # O bronze fica no bucket privado (GCS_BUCKET_BRONZE, por padrão
+    # <GCS_BUCKET>-raw); o público, GCS_BUCKET, só recebe silver, gold e o
+    # manifesto
+    publico = env.get("GCS_BUCKET")
+    bucket = env.get("GCS_BUCKET_BRONZE") or (publico and f"{publico}-raw")
     project = env.get("GCP_PROJECT_ID")
     gcloud_bin = env.get("GCLOUD_BIN", "gcloud")
 

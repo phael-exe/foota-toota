@@ -8,7 +8,7 @@ ENV_DIR = Path(__file__).resolve().parents[3] / "env"
 
 
 def _arquivo(nome: str) -> dict[str, str]:
-    linhas = (ENV_DIR / f"{nome}.env").read_text().splitlines()
+    linhas = (ENV_DIR / f"{nome}.env").read_text(encoding="utf-8").splitlines()
     pares = (linha.split("=", 1) for linha in linhas if "=" in linha and not linha.startswith("#"))
     return {chave.strip(): valor.strip() for chave, valor in pares}
 

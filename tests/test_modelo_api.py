@@ -57,12 +57,24 @@ GOLD = [
     linha(),
     linha("fduk_BRA_x", "Internacional", "Mirassol", home_rest_days=9.0),
 ]
-BRONZE = (
-    json.dumps(
-        {"id": 555047, "homeTeam": {"id": 4364}, "awayTeam": {"id": 6684}}
-    ).encode()
-    + b"\n"
-)
+# O de-para público da silver (silver.team_map): os clubes no Football-Data.org
+DE_PARA = [
+    {
+        "source_id": "football_data_org",
+        "raw_team_id": "4364",
+        "team_id": "Mirassol",
+    },
+    {
+        "source_id": "football_data_org",
+        "raw_team_id": "6684",
+        "team_id": "Internacional",
+    },
+    {
+        "source_id": "football_data_uk",
+        "raw_team_id": "Mirassol",
+        "team_id": "Mirassol",
+    },
+]
 
 
 class Relogio:
@@ -128,11 +140,15 @@ class Loja:
         self.linhas = linhas
 
         def ler(dados: bytes, colunas: list[str] | None) -> list[dict]:
+            if dados == b"de-para":
+                return [dict(item) for item in DE_PARA]
             self.leituras += 1
             return [dict(item) for item in self.linhas]
 
         def baixar(url: str) -> bytes:
-            return BRONZE if url.endswith(".jsonl") else b"parquet"
+            if url.endswith(api.DE_PARA_CLUBES):
+                return b"de-para"
+            return b"parquet"
 
         self.features = api.Features(
             BSA,
@@ -918,9 +934,11 @@ def test_quem_pediu_sai_do_token_como_o_cloud_run_entrega():
     assert api.solicitante("Basic dXN1YXJpbzpzZW5oYQ==") is None
 
 
-def test_toda_liga_acha_o_jogo_do_replay_pelo_bronze_do_football_data_org():
+def test_o_de_para_de_clubes_vem_da_silver_publica_e_nao_do_bronze():
     # O replay traz ids fdorg_ de jogos que a gold guarda com o id de outra
-    # fonte; o de-para de clubes sai do bronze público de cada competição
-    for liga in api.LIGAS.values():
-        caminho = f"competition={liga.competicao}/matches.jsonl"
-        assert liga.bronze_fdorg == f"bronze/football_data_org/{caminho}"
+    # fonte; o de-para sai da silver pública (o bronze fica no bucket privado)
+    # e só vale o que é do Football-Data.org
+    loja = Loja()
+    loja.features.buscar("fdorg_555047")
+    clubes = {"4364": "Mirassol", "6684": "Internacional"}
+    assert loja.features._clubes == clubes

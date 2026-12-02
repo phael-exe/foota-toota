@@ -12,6 +12,27 @@ updates:
         dependency-type: development
         update-types: [minor, patch]
 
+  # A plataforma (plataforma/) tem os próprios lockfiles: uv.lock e pnpm-lock.yaml
+  - package-ecosystem: uv
+    directory: /plataforma
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      plataforma-python:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /plataforma
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      plataforma-node:
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -478,17 +478,20 @@ def run_news_ingestion(reset_seen: bool = False) -> int:
 def sync_news_to_gcs_and_bq() -> None:
     """Envia as notícias para o GCS e recria a tabela bronze no BigQuery."""
     env = load_env()
-    bucket = env.get("GCS_BUCKET", "foota-toota-505511")
+    # O bronze vai para o bucket privado, como nas outras coletas
+    publico = env.get("GCS_BUCKET", "foota-toota-505511")
+    bucket = env.get("GCS_BUCKET_BRONZE") or f"{publico}-raw"
     project = env.get("GCP_PROJECT_ID", "pdm-bia-505511")
-    gcloud_bin = env.get(
-        "GCLOUD_BIN", "/home/phaelzin/google-cloud-sdk/bin/gcloud"
-    )
-    bq_bin = env.get("BQ_BIN", "/home/phaelzin/google-cloud-sdk/bin/bq")
+    # Do PATH, como nos scripts de shell (GCLOUD_BIN/BQ_BIN no .env mudam)
+    gcloud_bin = env.get("GCLOUD_BIN", "gcloud")
+    bq_bin = env.get("BQ_BIN", "bq")
 
     print("\n=== [3/3] Sincronizando com GCS e BigQuery ===")
-    gcloud_dir = str(Path(gcloud_bin).parent)
     os_env = os.environ.copy()
-    os_env["PATH"] = f"{gcloud_dir}:{os_env.get('PATH', '')}"
+    if Path(gcloud_bin).is_absolute():
+        os_env["PATH"] = os.pathsep.join(
+            [str(Path(gcloud_bin).parent), os_env.get("PATH", "")]
+        )
 
     # 2. DDL statements
     ddl_external = f"""

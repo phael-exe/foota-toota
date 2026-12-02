@@ -42,6 +42,14 @@ def versao_da_plataforma(corpo: object) -> str | None:
     return corpo.get("versao") or None
 
 
+def plataforma_em_dia(no_ar: str | None, esperada: str) -> bool:
+    """A plataforma carregou a versão esperada ou uma mais nova. As versões
+    são carimbos UTC (20261114T092000Z), em ordem como texto; a repredição
+    reexporta o manifesto logo depois dos dados, e a plataforma pode pular
+    direto para essa."""
+    return no_ar is not None and no_ar >= esperada
+
+
 def problema_exportacao(
     exportada_em: datetime, agora: datetime, maximo: timedelta
 ) -> str | None:

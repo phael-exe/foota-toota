@@ -1,7 +1,8 @@
 # ADR 0015: As conversas do chat guardadas no servidor, por conta
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-11-17
+- **Substitui em parte:** ADR 0011 (a conversa só na aba do navegador)
 
 ## Contexto
 

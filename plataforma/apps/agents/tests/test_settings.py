@@ -11,7 +11,7 @@ MINIMO = {"AGENTS_MCP_URL": "http://127.0.0.1:8002/mcp", "ANTHROPIC_API_KEY": "c
 
 
 def _arquivo(nome: str) -> dict[str, str]:
-    linhas = (ENV_DIR / f"{nome}.env").read_text().splitlines()
+    linhas = (ENV_DIR / f"{nome}.env").read_text(encoding="utf-8").splitlines()
     pares = (linha.split("=", 1) for linha in linhas if "=" in linha and not linha.startswith("#"))
     return {chave.strip(): valor.strip() for chave, valor in pares}
 
@@ -79,3 +79,49 @@ def test_no_cloud_run_o_mcp_e_chamado_com_o_id_token_da_origem_dele() -> None:
     token = _token_do_mcp(prod)
     assert isinstance(token, IdToken)
     assert token._publico == "https://mcp-123.a.run.app"  # pyright: ignore[reportAttributeAccessIssue]
+
+
+VERTEX = {
+    "AGENTS_MCP_URL": MINIMO["AGENTS_MCP_URL"],
+    "AGENTS_LLM_PROVEDOR": "vertex",
+    "AGENTS_VERTEX_PROJETO": "smart-soccer-hub",
+}
+
+
+def test_o_provedor_padrao_e_a_api_da_anthropic() -> None:
+    settings = parse_settings(MINIMO)
+    assert settings.AGENTS_LLM_PROVEDOR == "anthropic"
+    assert settings.AGENTS_VERTEX_REGIAO == "global"
+
+
+def test_pelo_vertex_o_claude_dispensa_a_chave_da_anthropic() -> None:
+    settings = parse_settings(VERTEX)
+    assert settings.ANTHROPIC_API_KEY is None
+    assert settings.com_claude
+    assert settings.AGENTS_VERTEX_REGIAO == "global"
+
+
+def test_o_vertex_sem_projeto_e_com_a_chave_junta_os_dois_erros() -> None:
+    sem_projeto = {k: v for k, v in VERTEX.items() if k != "AGENTS_VERTEX_PROJETO"}
+    with pytest.raises(InvalidSettingsError) as erro:
+        parse_settings({**sem_projeto, "ANTHROPIC_API_KEY": "chave"})
+    nomes = [issue.split(":")[0] for issue in erro.value.issues]
+    assert nomes == ["AGENTS_VERTEX_PROJETO", "ANTHROPIC_API_KEY"]
+
+
+@pytest.mark.parametrize("regiao", ["global", "us", "eu", "us-east5", "europe-west1"])
+def test_as_regioes_do_vertex_aceitas(regiao: str) -> None:
+    assert parse_settings({**VERTEX, "AGENTS_VERTEX_REGIAO": regiao}).AGENTS_VERTEX_REGIAO == regiao
+
+
+@pytest.mark.parametrize(
+    ("nome", "valor"),
+    [
+        ("AGENTS_LLM_PROVEDOR", "bedrock"),
+        ("AGENTS_VERTEX_REGIAO", "https://us-east5-aiplatform.googleapis.com"),
+        ("AGENTS_VERTEX_PROJETO", "Projeto Com Espaço"),
+    ],
+)
+def test_valores_invalidos_do_vertex_sao_recusados(nome: str, valor: str) -> None:
+    with pytest.raises(InvalidSettingsError, match=nome):
+        parse_settings({**VERTEX, nome: valor})

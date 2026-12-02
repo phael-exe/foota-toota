@@ -2,7 +2,7 @@
 # concentra a configuração do ruff.
 
 [tool.uv]
-required-version = ">=0.13.1"
+required-version = ">=0.13.4"
 
 [tool.uv.workspace]
 members = ["apps/agents", "apps/api", "apps/mcp", "packages/domain", "packages/logs"]

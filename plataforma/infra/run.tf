@@ -13,8 +13,10 @@ resource "google_cloud_run_v2_service" "api" {
   deletion_protection = true
 
   template {
-    service_account                  = google_service_account.api.email
-    max_instance_request_concurrency = 40 # 2 instâncias x 15 conexões do pool < max_connections=40
+    service_account = google_service_account.api.email
+    # O pool (db.py) é de até 8 conexões por instância: 2 x 8 cabe nas 25 do Cloud SQL e nas 40 da
+    # VM (a conta inteira no cloudsql.tf).
+    max_instance_request_concurrency = 40
     timeout                          = "300s"
 
     scaling {
@@ -31,6 +33,17 @@ resource "google_cloud_run_v2_service" "api" {
       }
     }
 
+    # O Cloud SQL (ADR 0018), só com `local.banco = "cloudsql"`: o socket em /cloudsql/<conexão>.
+    dynamic "volumes" {
+      for_each = local.cloudsql_conexoes
+      content {
+        name = "cloudsql"
+        cloud_sql_instance {
+          instances = [volumes.value]
+        }
+      }
+    }
+
     containers {
       image   = "${local.registry}/api:latest"
       command = ["python"]
@@ -43,6 +56,14 @@ resource "google_cloud_run_v2_service" "api" {
         limits            = { cpu = "1", memory = "2Gi" }
         startup_cpu_boost = true
         cpu_idle          = true # CPU cobrada só durante a requisição: o que mantém o custo no gratuito
+      }
+
+      dynamic "volume_mounts" {
+        for_each = local.cloudsql_conexoes
+        content {
+          name       = "cloudsql"
+          mount_path = "/cloudsql"
+        }
       }
 
       env {
@@ -83,19 +104,20 @@ resource "google_cloud_run_v2_service" "api" {
 
       # Versões fixas: um segredo novo só entra num deploy consciente. A chave do YouTube (ADR 0014)
       # precisa da versão 1 antes do apply: gcloud secrets versions add youtube-api-key
+      # O DATABASE_URL segue a `local.banco` (cloudsql.tf): o da VM ou o do Cloud SQL.
       dynamic "env" {
         for_each = {
-          DATABASE_URL         = "database-url"
-          AUTH_SECRET          = "auth-secret"
-          GOOGLE_CLIENT_SECRET = "google-client-secret"
-          YOUTUBE_API_KEY      = "youtube-api-key"
+          DATABASE_URL         = local.database_url
+          AUTH_SECRET          = { secret = "auth-secret", version = "1" }
+          GOOGLE_CLIENT_SECRET = { secret = "google-client-secret", version = "1" }
+          YOUTUBE_API_KEY      = { secret = "youtube-api-key", version = "1" }
         }
         content {
           name = env.key
           value_source {
             secret_key_ref {
-              secret  = env.value
-              version = "1"
+              secret  = env.value.secret
+              version = env.value.version
             }
           }
         }
@@ -110,6 +132,8 @@ resource "google_cloud_run_v2_service" "api" {
   depends_on = [
     google_secret_manager_secret_iam_member.api,
     google_secret_manager_secret_iam_member.api_chat,
+    google_secret_manager_secret_iam_member.api_database_url_cloudsql,
+    google_project_iam_member.api_cloudsql,
   ]
 }
 
@@ -226,12 +250,34 @@ resource "google_cloud_run_v2_service" "agents" {
         name  = "LOG_LEVEL"
         value = "info"
       }
+      # Por onde vai o Claude (ADR 0019, `local.claude_pelo_vertex`): pelo Vertex AI, com a conta
+      # de serviço e sem chave (os agentes recusam a chave junto com o Vertex); ou pela API da
+      # Anthropic, com a chave do Secret Manager.
       env {
-        name = "ANTHROPIC_API_KEY"
-        value_source {
-          secret_key_ref {
-            secret  = google_secret_manager_secret.this["anthropic-api-key"].secret_id
-            version = "2"
+        name  = "AGENTS_LLM_PROVEDOR"
+        value = local.claude_pelo_vertex ? "vertex" : "anthropic"
+      }
+      dynamic "env" {
+        for_each = {
+          for nome, valor in {
+            AGENTS_VERTEX_PROJETO = local.project
+            AGENTS_VERTEX_REGIAO  = local.vertex_regiao
+          } : nome => valor if local.claude_pelo_vertex
+        }
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+      dynamic "env" {
+        for_each = local.claude_pelo_vertex ? [] : ["ANTHROPIC_API_KEY"]
+        content {
+          name = env.value
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.this["anthropic-api-key"].secret_id
+              version = "2"
+            }
           }
         }
       }
@@ -260,6 +306,7 @@ resource "google_cloud_run_v2_service" "agents" {
   depends_on = [
     google_secret_manager_secret_iam_member.agents,
     google_secret_manager_secret_iam_member.agents_openai,
+    google_project_iam_member.agents_vertex,
   ]
 }
 
@@ -309,6 +356,17 @@ resource "google_cloud_run_v2_job" "migrate" {
         }
       }
 
+      # O Cloud SQL (ADR 0018), como na API: só com `local.banco = "cloudsql"`.
+      dynamic "volumes" {
+        for_each = local.cloudsql_conexoes
+        content {
+          name = "cloudsql"
+          cloud_sql_instance {
+            instances = [volumes.value]
+          }
+        }
+      }
+
       containers {
         image   = "${local.registry}/api:latest"
         command = ["alembic"]
@@ -318,12 +376,20 @@ resource "google_cloud_run_v2_job" "migrate" {
           limits = { cpu = "1", memory = "512Mi" }
         }
 
+        dynamic "volume_mounts" {
+          for_each = local.cloudsql_conexoes
+          content {
+            name       = "cloudsql"
+            mount_path = "/cloudsql"
+          }
+        }
+
         env {
           name = "DATABASE_URL"
           value_source {
             secret_key_ref {
-              secret  = "database-url"
-              version = "1"
+              secret  = local.database_url.secret
+              version = local.database_url.version
             }
           }
         }
@@ -334,4 +400,9 @@ resource "google_cloud_run_v2_job" "migrate" {
   lifecycle {
     ignore_changes = [template[0].template[0].containers[0].image, client, client_version]
   }
+
+  depends_on = [
+    google_secret_manager_secret_iam_member.api_database_url_cloudsql,
+    google_project_iam_member.api_cloudsql,
+  ]
 }

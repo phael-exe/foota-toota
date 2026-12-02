@@ -21,7 +21,8 @@ GCLOUD="${GCLOUD_BIN:-gcloud}"
 REGIAO=us-central1
 JOB=foota-toota-treino
 MODELOS_BUCKET="${MODELOS_BUCKET:-$GCP_PROJECT_ID-modelos}"
-IMAGEM="gcr.io/$GCP_PROJECT_ID/$JOB:latest"
+# Artifact Registry (o repositório foota-toota, o mesmo da API do modelo): o gcr.io foi descontinuado
+IMAGEM="$REGIAO-docker.pkg.dev/$GCP_PROJECT_ID/foota-toota/$JOB:latest"
 project="--project=$GCP_PROJECT_ID"
 
 case "${1:-deploy}" in

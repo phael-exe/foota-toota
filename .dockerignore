@@ -8,3 +8,10 @@ sql/
 .pytest_cache/
 .ruff_cache/
 .env
+
+# A plataforma e o resto do repositório não entram na imagem das notícias (só src/ e scripts/)
+plataforma/
+node_modules/
+orquestracao/
+docs/
+tests/

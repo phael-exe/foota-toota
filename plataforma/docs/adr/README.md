@@ -11,8 +11,9 @@ Quando a decisão:
 - é difícil ou cara de reverter;
 - afeta quem consome a plataforma (por exemplo, o time de dados).
 
-Convenções de código e detalhes de implementação não viram ADR: eles vão para o `CLAUDE.md` da
-pasta correspondente.
+Convenções de código e detalhes de implementação não viram ADR: eles vão para o README ou para os
+comentários da pasta correspondente. (No repositório original, iam para o `CLAUDE.md` da pasta; esta
+cópia não traz esses arquivos.)
 
 ## Regras
 
@@ -61,10 +62,12 @@ O que melhora, o que piora e quais riscos ficam.
 | [0008](0008-design-system-na-raiz.md)                 | Design system na raiz, com o DESIGN.md como fonte da verdade             | Aceito                               |
 | [0009](0009-dados-de-futebol-atras-de-uma-porta.md)   | Dados de futebol atrás de uma porta, começando por uma amostra congelada | Substituído em parte por 0016 e 0017 |
 | [0010](0010-api-le-o-bucket-com-recorte-e-recarga.md) | A API lê o bucket do time de dados direto, com recorte e recarga         | Substituído em parte por 0016 e 0017 |
-| [0011](0011-chat-agente-e-mcp.md)                     | O chat, com os agentes e o MCP atrás da API                              | Proposto                             |
-| [0012](0012-fallback-do-modelo-para-a-openai.md)      | O chat cai para a OpenAI quando o Claude falha                           | Proposto                             |
-| [0013](0013-guardrails-do-chat-com-classificador.md)  | Os guardrails do chat com um classificador e a moderação                 | Proposto                             |
-| [0014](0014-videos-do-youtube-no-chat.md)             | Vídeos de futebol do YouTube dentro do chat                              | Proposto                             |
-| [0015](0015-conversas-do-chat-no-servidor.md)         | As conversas do chat guardadas no servidor, por conta                    | Proposto                             |
-| [0016](0016-so-as-predicoes-do-modelo.md)             | Só as predições do modelo, com a prova de que vieram antes do jogo       | Proposto                             |
-| [0017](0017-todas-as-ligas-do-bucket-sem-cair.md)     | Todas as ligas do bucket, sem um dado ruim derrubar a plataforma         | Proposto                             |
+| [0011](0011-chat-agente-e-mcp.md)                     | O chat, com os agentes e o MCP atrás da API                              | Substituído em parte por 0015        |
+| [0012](0012-fallback-do-modelo-para-a-openai.md)      | O chat cai para a OpenAI quando o Claude falha                           | Aceito                               |
+| [0013](0013-guardrails-do-chat-com-classificador.md)  | Os guardrails do chat com um classificador e a moderação                 | Aceito                               |
+| [0014](0014-videos-do-youtube-no-chat.md)             | Vídeos de futebol do YouTube dentro do chat                              | Aceito                               |
+| [0015](0015-conversas-do-chat-no-servidor.md)         | As conversas do chat guardadas no servidor, por conta                    | Aceito                               |
+| [0016](0016-so-as-predicoes-do-modelo.md)             | Só as predições do modelo, com a prova de que vieram antes do jogo       | Aceito                               |
+| [0017](0017-todas-as-ligas-do-bucket-sem-cair.md)     | Todas as ligas do bucket, sem um dado ruim derrubar a plataforma         | Aceito                               |
+| [0018](0018-banco-no-cloud-sql.md)                    | O Postgres no Cloud SQL, com PITR, e a VM só até a virada                | Proposto                             |
+| [0019](0019-claude-pelo-vertex-ai.md)                 | O Claude dos agentes pelo Vertex AI, sem a chave da Anthropic            | Proposto                             |

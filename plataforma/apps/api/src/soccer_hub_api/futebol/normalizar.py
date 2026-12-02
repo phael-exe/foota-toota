@@ -108,7 +108,7 @@ def ligas_a_montar(jogos: list[Linha], recorte: Recorte) -> dict[str, dict[str, 
     """As ligas da plataforma e o que o `ligas.toml` diz de cada uma: as que têm jogos na fonte e
     as do `ligas.toml` (a que sumiu da fonte fica no log), dentro do recorte. A ordem é a do
     `ligas.toml`, e as que ele não conhece vêm depois, pelo id."""
-    toml = tomllib.loads(LIGAS_TOML.read_text())
+    toml = tomllib.loads(LIGAS_TOML.read_text(encoding="utf-8"))
     da_fonte = {j["league_id"] for j in jogos if isinstance(j.get("league_id"), str)}
     candidatas = [*toml, *sorted(da_fonte - toml.keys())]
     return {

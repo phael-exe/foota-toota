@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -28,7 +29,7 @@ def test_argumentos_do_replay_apontam_o_arquivo_da_competicao():
         "producer.py",
         "replay",
         "--arquivo",
-        "gs://foota-toota-505511/bronze/football_data_org/"
+        "gs://foota-toota-505511-raw/bronze/football_data_org/"
         "competition=PL/matches.jsonl",
         "--temporada",
         "2026",
@@ -352,3 +353,250 @@ def test_consulta_da_janela_olha_jogos_nao_encerrados_das_ligas_ao_vivo():
     # a consulta traz uma folga; a janela exata é a de foota.janela
     folga = timedelta(hours=6)
     assert max(janela.ANTES, janela.DEPOIS) < folga
+
+
+# --- ciclo do modelo ----------------------------------------------------------
+
+
+def test_plataforma_em_dia_aceita_a_versao_da_repredicao():
+    assert publicacao.plataforma_em_dia("20261202T092400Z", "20261202T092400Z")
+    # a repredição reexporta o manifesto logo depois: versão mais nova vale
+    assert publicacao.plataforma_em_dia("20261202T094000Z", "20261202T092400Z")
+    assert not publicacao.plataforma_em_dia(
+        "20261201T092400Z", "20261202T092400Z"
+    )
+    assert not publicacao.plataforma_em_dia(None, "20261202T092400Z")
+
+
+def test_recarga_da_api_so_depois_do_prazo():
+    from foota import modelo
+
+    prazo = timedelta(minutes=11)
+    assert not modelo.recarga_concluida(
+        AGORA, AGORA + timedelta(minutes=10), prazo
+    )
+    assert modelo.recarga_concluida(AGORA, AGORA + prazo, prazo)
+
+
+def test_recarga_da_api_cobre_o_intervalo_de_releitura_dela():
+    from foota.config import RECARGA_API
+
+    sys.path.insert(0, str(DAGS.parent.parent / "modelo"))
+    import api
+
+    assert RECARGA_API.total_seconds() > api.Config().recarregar_s
+
+
+def test_gold_fresca_para_o_treino():
+    from foota import modelo
+
+    doze = timedelta(hours=12)
+    assert modelo.gold_fresca(AGORA - timedelta(hours=1), AGORA, doze)
+    assert not modelo.gold_fresca(AGORA - timedelta(hours=25), AGORA, doze)
+
+
+def test_ligas_do_retreino_validadas_sem_repeticao():
+    from foota import modelo
+
+    assert modelo.ligas_validas(None) == []
+    assert modelo.ligas_validas([]) == []
+    assert modelo.ligas_validas("epl") == ["epl"]
+    assert modelo.ligas_validas(["epl", "serie_a", "epl"]) == ["epl", "serie_a"]
+    with pytest.raises(ValueError, match="belgian_pro_league"):
+        modelo.ligas_validas(["epl", "belgian_pro_league"])
+    with pytest.raises(ValueError, match="lista"):
+        modelo.ligas_validas(3)
+
+
+def test_argumentos_do_treino_no_formato_do_cloud_run():
+    from foota import modelo
+
+    assert modelo.overrides(modelo.argumentos_treino([])) is None
+    assert modelo.overrides(modelo.argumentos_treino(["epl"])) == {
+        "container_overrides": [{"args": ["--ligas", "epl"]}]
+    }
+
+
+def test_ligas_do_retreino_sao_as_do_treinar_py():
+    from foota.config import LIGAS_AO_VIVO
+
+    sys.path.insert(0, str(DAGS.parent.parent / "modelo"))
+    import api
+
+    assert set(LIGAS_AO_VIVO) == set(api.LIGAS)
+
+
+def _jogo(p, real, liga="epl", versao="4"):
+    return {
+        "league_id": liga,
+        "model_version": versao,
+        "prob_home": p[0],
+        "prob_draw": p[1],
+        "prob_away": p[2],
+        "real_outcome": real,
+    }
+
+
+def test_modelo_calibrado_tem_z_perto_de_zero():
+    from foota import modelo
+
+    # 100 jogos com p = (0.5, 0.3, 0.2) e resultados exatamente nessa proporção
+    jogos = (
+        [_jogo((0.5, 0.3, 0.2), "home")] * 50
+        + [_jogo((0.5, 0.3, 0.2), "draw")] * 30
+        + [_jogo((0.5, 0.3, 0.2), "away")] * 20
+    )
+    m = modelo.avaliar(jogos)
+    assert m["n"] == 100
+    assert m["versao"] == "4"
+    assert m["log_loss"] == pytest.approx(m["log_loss_esperada"])
+    assert abs(m["z"]) < 1e-9
+    assert m["acuracia"] == 0.5
+    assert modelo.motivo_degradacao(m, 50, 2.33) is None
+
+
+def test_modelo_confiante_e_errado_degrada_pelo_z():
+    from foota import modelo
+
+    # o modelo dá 70% ao mandante, e o mandante ganha só um terço
+    jogos = (
+        [_jogo((0.7, 0.2, 0.1), "home")] * 20
+        + [_jogo((0.7, 0.2, 0.1), "draw")] * 20
+        + [_jogo((0.7, 0.2, 0.1), "away")] * 20
+    )
+    m = modelo.avaliar(jogos)
+    assert m["z"] > 2.33
+    motivo = modelo.motivo_degradacao(m, 50, 2.33)
+    assert motivo is not None and "z" in motivo
+
+
+def test_modelo_pior_que_as_frequencias_degrada():
+    from foota import modelo
+
+    # calibrado contra si mesmo (z baixo), mas sem informação: 1/3 em tudo
+    # quando o mandante ganha metade dos jogos. Em 100 jogos a diferença ainda
+    # cabe no acaso; em 400, não
+    proporcao = [("home", 2), ("draw", 1), ("away", 1)]
+
+    def jogos(vezes):
+        return [
+            _jogo((0.34, 0.33, 0.33), real)
+            for real, peso in proporcao
+            for _ in range(peso * vezes)
+        ]
+
+    poucos = modelo.avaliar(jogos(25))
+    assert poucos["log_loss"] > poucos["log_loss_frequencias"]
+    assert modelo.motivo_degradacao(poucos, 50, 2.33) is None
+    muitos = modelo.avaliar(jogos(100))
+    assert muitos["z"] < 2.33
+    assert muitos["z_frequencias"] > 2.33
+    motivo = modelo.motivo_degradacao(muitos, 50, 2.33)
+    assert motivo is not None
+    assert "frequências" in motivo
+
+
+def test_poucos_jogos_nao_julgam_o_modelo():
+    from foota import modelo
+
+    jogos = [_jogo((0.9, 0.05, 0.05), "away")] * 10
+    m = modelo.avaliar(jogos)
+    assert m["z"] > 2.33
+    assert modelo.motivo_degradacao(m, 50, 2.33) is None
+    assert modelo.avaliar([]) == {"n": 0}
+    assert modelo.motivo_degradacao({"n": 0}, 50, 2.33) is None
+
+
+def test_probabilidades_sao_normalizadas_e_sem_zero():
+    from foota import modelo
+
+    # arredondamento da API e um zero exato não quebram o log
+    m = modelo.avaliar([_jogo((0.6, 0.4, 0.0), "away")] * 3)
+    assert math.isfinite(m["log_loss"])
+
+
+def test_avaliacao_separa_as_ligas():
+    from foota import modelo
+
+    jogos = [_jogo((0.5, 0.3, 0.2), "home", "epl")] * 2 + [
+        _jogo((0.5, 0.3, 0.2), "draw", "serie_a")
+    ]
+    metricas = modelo.avaliar_ligas(jogos)
+    assert {liga: m["n"] for liga, m in metricas.items()} == {
+        "epl": 2,
+        "serie_a": 1,
+    }
+
+
+def test_retreino_por_desempenho_respeita_o_intervalo():
+    from foota import modelo
+
+    semana = timedelta(days=7)
+    motivos = {"epl": "z", "serie_a": "z", "la_liga": "z"}
+    ultimos = {
+        "epl": AGORA - timedelta(days=2),
+        "serie_a": AGORA - timedelta(days=8),
+    }
+    assert modelo.decidir_retreino(motivos, ultimos, AGORA, semana) == (
+        ["la_liga", "serie_a"],
+        ["epl"],
+    )
+    assert modelo.decidir_retreino({}, ultimos, AGORA, semana) == ([], [])
+
+
+def test_variable_dos_retreinos_ida_e_volta():
+    from foota import modelo
+
+    ultimos = {"epl": AGORA, "serie_a": AGORA - timedelta(days=1)}
+    texto = modelo.gravar_ultimos_retreinos(ultimos)
+    assert modelo.ler_ultimos_retreinos(texto) == ultimos
+    # ausente ou estragada: nenhum retreino conhecido
+    assert modelo.ler_ultimos_retreinos(None) == {}
+    assert modelo.ler_ultimos_retreinos("não é json") == {}
+    assert modelo.ler_ultimos_retreinos('{"epl": 3}') == {}
+
+
+def test_consulta_de_desempenho_julga_so_o_campeao_antes_do_jogo():
+    from foota import modelo
+
+    sql = modelo.consulta_desempenho()
+    assert "`pdm-bia-505511.gold.predicoes_avaliadas`" in sql
+    assert "prevista_antes_do_jogo" in sql
+    assert "real_outcome IS NOT NULL" in sql
+    assert "mode IN ('live', 'lote')" in sql
+    assert "c.versao = u.model_version" in sql
+    assert "<= @jogos" in sql
+    assert "league_id IN UNNEST(@ligas)" in sql
+
+
+def test_ligas_forcadas_entram_sem_trocar_o_motivo_real():
+    from foota import modelo
+
+    motivos = modelo.com_forcadas({"epl": "z alto"}, ["epl", "serie_a"])
+    assert motivos == {"epl": "z alto", "serie_a": modelo.FORCADA}
+    assert modelo.com_forcadas({}, []) == {}
+
+
+def test_ligas_isentas_nao_esperam_o_intervalo():
+    from foota import modelo
+
+    semana = timedelta(days=7)
+    ultimos = {"epl": AGORA - timedelta(days=1)}
+    motivos = {"epl": modelo.FORCADA}
+    assert modelo.decidir_retreino(motivos, ultimos, AGORA, semana) == (
+        [],
+        ["epl"],
+    )
+    assert modelo.decidir_retreino(
+        motivos, ultimos, AGORA, semana, ["epl"]
+    ) == (["epl"], [])
+
+
+def test_demonstracao_nao_entra_na_variable_do_intervalo():
+    from foota import modelo
+
+    disparar = ["epl", "serie_a"]
+    # só a degradação de verdade segura o próximo retreino da liga
+    assert modelo.a_registrar(disparar, ["serie_a"], False) == ["epl"]
+    assert modelo.a_registrar(disparar, [], True) == []
+    assert modelo.a_registrar(disparar, [], False) == disparar

@@ -27,11 +27,17 @@ class Base(DeclarativeBase):
 CONNECT_TIMEOUT_SECONDS = 3
 # Teto da checagem inteira: conexão, espera por vaga no pool e a consulta num banco travado.
 HEALTH_CHECK_TIMEOUT_SECONDS = 2.0
+# Até 8 conexões por processo. A API roda em até 2 instâncias: 16 cabem nas 25 do Cloud SQL e nas
+# 40 da VM, com folga para o job de migration e o admin (a conta inteira no infra/cloudsql.tf).
+POOL_SIZE = 5
+MAX_OVERFLOW = 3
 
 
 def create_engine(database_url: str) -> AsyncEngine:
     return create_async_engine(
         database_url,
+        pool_size=POOL_SIZE,
+        max_overflow=MAX_OVERFLOW,
         # Descarta conexões que o banco fechou (reinício, failover) antes de usá-las.
         pool_pre_ping=True,
         connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},

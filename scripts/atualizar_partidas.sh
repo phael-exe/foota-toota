@@ -1,15 +1,22 @@
 #!/usr/bin/env bash
-# Atualiza as partidas recentes no batch. Antes, prevê de novo os jogos dos próximos dias
-# (scripts/repredizer.py). Depois baixa de novo o Football-Data.org (partidas e
+# Atualiza as partidas recentes no batch: baixa de novo o Football-Data.org (partidas e
 # classificação das 10 competições), os CSVs do Football-Data.co.uk (10 ligas europeias e o
 # BRA.csv), sobe essas pastas para o bronze no bucket, reconstrói as tabelas bronze dessas fontes
 # e silver -> gold com as regras de qualidade, e reexporta as tabelas públicas. Partidas e
 # classificação saem da mesma coleta, então a plataforma não vê rodadas diferentes.
 #
-#   scripts/atualizar_partidas.sh
+#   scripts/atualizar_partidas.sh              # repredição com a gold da véspera, depois os dados
+#   scripts/atualizar_partidas.sh dados        # só os dados (o DAG batch_diario)
+#   scripts/atualizar_partidas.sh repredizer   # só a repredição e a exportação das predições
+#
+# No Airflow, o batch_diario roda `dados` e, quando a API já releu a gold nova, `repredizer`: a
+# predição sai com os resultados da noite, o Elo e as odds de hoje. O treino_semanal roda
+# `repredizer` depois do retreino, para um campeão novo valer já nos próximos jogos. Sem
+# argumento (o Cloud Scheduler de reserva, sem Airflow) a repredição vem antes da coleta, com a
+# gold que a API já tem, e a exportação do fim leva as predições.
 #
 # Antes de sobrescrever o bronze, a versão anterior dessas pastas vai para
-# gs://$GCS_BUCKET/backup/<timestamp>/bronze/. As demais fontes (Big Balls, Transfermarkt, FPL,
+# gs://$GCS_BUCKET_BRONZE/backup/<timestamp>/bronze/. As demais fontes (Big Balls, Transfermarkt, FPL,
 # notícias) não são coletadas aqui; as notícias que o job diário (foota-toota-news-job) deixou no
 # bucket entram no bronze do BigQuery antes da silver, para a plataforma não parar nelas.
 set -euo pipefail
@@ -25,30 +32,56 @@ fi
 
 : "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
 : "${GCS_BUCKET:?set GCS_BUCKET in .env}"
+# O bronze e os backups ficam no bucket privado; o público (GCS_BUCKET) só tem silver, gold e o
+# manifesto, que scripts/exportar_tabelas_publicas.sh grava
+: "${GCS_BUCKET_BRONZE:=$GCS_BUCKET-raw}"
+export GCS_BUCKET_BRONZE
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 # o Python da coleta: o do projeto (uv) na máquina, o da imagem no Cloud Run Job (PYTHON_BIN)
 read -r -a python <<< "${PYTHON_BIN:-uv run python}"
 
-echo "=== repredição dos próximos jogos, com a gold da exportação anterior"
-# Antes da coleta: a API já carregou a gold da última exportação, com as odds que saíram desde
-# então, e a exportação do fim leva as predições novas (gold.predicoes lê stream.predicoes_lote).
-# Uma falha aqui não para a atualização dos dados, que a plataforma precisa do mesmo jeito.
-if ! "${python[@]}" "$root/scripts/repredizer.py"; then
-    echo "aviso: a repredição falhou; a atualização dos dados segue" >&2
+modo="${1:-tudo}"
+case "$modo" in
+    tudo | dados | repredizer) ;;
+    *)
+        echo "uso: $0 [dados|repredizer]" >&2
+        exit 2
+        ;;
+esac
+
+if [ "$modo" = repredizer ]; then
+    # As views de predição já existem (o modo dados as recria): basta gravar as predições novas
+    # em stream.predicoes_lote e exportar gold/predictions.parquet com o manifesto
+    echo "=== repredição dos próximos jogos"
+    "${python[@]}" "$root/scripts/repredizer.py"
+    echo "=== exportação das predições"
+    "$root/scripts/exportar_tabelas_publicas.sh" --so-predicoes
+    exit 0
+fi
+
+if [ "$modo" = tudo ]; then
+    echo "=== repredição dos próximos jogos, com a gold da exportação anterior"
+    # Antes da coleta: a API já carregou a gold da última exportação, com as odds que saíram desde
+    # então, e a exportação do fim leva as predições novas (gold.predicoes lê
+    # stream.predicoes_lote). Uma falha aqui não para a atualização dos dados, que a plataforma
+    # precisa do mesmo jeito.
+    if ! "${python[@]}" "$root/scripts/repredizer.py"; then
+        echo "aviso: a repredição falhou; a atualização dos dados segue" >&2
+    fi
 fi
 
 sources=(football_data_org football_data_org_standings football_data_uk football_data_uk_bra
          football_data_uk_fixtures football_data_uk_epl_historico)
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 
-echo "=== backup do bronze atual em gs://$GCS_BUCKET/backup/$stamp/"
+echo "=== backup do bronze atual em gs://$GCS_BUCKET_BRONZE/backup/$stamp/"
 for dir in "${sources[@]}"; do
     # uma fonte nova ainda não tem pasta no bucket: não há o que guardar
-    if ! "$GCLOUD" storage ls "gs://$GCS_BUCKET/bronze/$dir/" --project="$GCP_PROJECT_ID" \
+    if ! "$GCLOUD" storage ls "gs://$GCS_BUCKET_BRONZE/bronze/$dir/" --project="$GCP_PROJECT_ID" \
         >/dev/null 2>&1; then
         continue
     fi
-    "$GCLOUD" storage cp -r "gs://$GCS_BUCKET/bronze/$dir" "gs://$GCS_BUCKET/backup/$stamp/bronze/" \
+    "$GCLOUD" storage cp -r "gs://$GCS_BUCKET_BRONZE/bronze/$dir" "gs://$GCS_BUCKET_BRONZE/backup/$stamp/bronze/" \
         --project="$GCP_PROJECT_ID"
 done
 
@@ -77,9 +110,9 @@ time.sleep(61)
 ftf.fetch_football_data_org_standings(env)
 EOF
 
-echo "=== upload para gs://$GCS_BUCKET/bronze/"
+echo "=== upload para gs://$GCS_BUCKET_BRONZE/bronze/"
 for dir in "${sources[@]}"; do
-    "$GCLOUD" storage cp -r "data/bronze/$dir" "gs://$GCS_BUCKET/bronze/" --project="$GCP_PROJECT_ID"
+    "$GCLOUD" storage cp -r "data/bronze/$dir" "gs://$GCS_BUCKET_BRONZE/bronze/" --project="$GCP_PROJECT_ID"
 done
 
 echo "=== bronze (só as fontes coletadas) -> gold"

@@ -37,7 +37,7 @@ API = "https://api.football-data.org/v4"
 FONTE = "football_data_org"
 RAIZ = Path(__file__).resolve().parent.parent
 REPLAY_PADRAO = (
-    "gs://foota-toota-505511/bronze/football_data_org/"
+    "gs://foota-toota-505511-raw/bronze/football_data_org/"
     "competition=BSA/matches.jsonl"
 )
 

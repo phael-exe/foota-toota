@@ -197,12 +197,12 @@ function AbaPredicoes({ liga }: { liga: Liga }) {
   const agora = versao.data?.agora;
   const jogos = useQuery({
     ...listMatchesOptions({ query: { liga: liga.id, status: "agendada", de: agora, limite: 10 } }),
-    enabled: !!agora,
+    enabled: !!agora && liga.cobertura.predicoes,
   });
   if (!liga.cobertura.predicoes) {
     return (
       <Notice title="Sem predição nesta liga">
-        O modelo do time de dados só cobre o Brasileirão e a Premier League.
+        O modelo do time de dados ainda não tem uma versão para esta liga.
       </Notice>
     );
   }

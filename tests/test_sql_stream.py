@@ -164,3 +164,110 @@ def test_exportacao_publica_le_as_predicoes_publicas():
     publicas = r"FROM \\`\$GCP_PROJECT_ID\.gold\.predicoes_publicas\\`"
     assert re.search(publicas, texto)
     assert not re.search(r"gold\.predicoes\\?`", texto)
+
+
+def test_batch_tem_modo_so_dados_e_modo_so_repredicao():
+    texto = (RAIZ / "scripts" / "atualizar_partidas.sh").read_text()
+    assert "tudo | dados | repredizer) ;;" in texto
+    repredizer = texto.index('if [ "$modo" = repredizer ]; then')
+    coleta = texto.index('echo "=== coleta"')
+    # a repredição sozinha sai antes da coleta e não refaz os dados
+    assert repredizer < coleta
+    trecho = texto[repredizer:coleta]
+    assert (
+        '"$root/scripts/exportar_tabelas_publicas.sh" --so-predicoes' in trecho
+    )
+    assert "exit 0" in trecho
+    # sem argumento (o Scheduler de reserva), a repredição da véspera fica
+    assert 'if [ "$modo" = tudo ]; then' in texto
+
+
+def _bloco_do_manifesto() -> str:
+    texto = (RAIZ / "scripts" / "exportar_tabelas_publicas.sh").read_text()
+    inicio = texto.index("<<'PY'\n") + len("<<'PY'\n")
+    return texto[inicio : texto.index("\nPY\n", inicio)]
+
+
+def _manifesto(tmp_path, anterior: dict | None, exportados: list[str]) -> dict:
+    import json
+    import subprocess
+    import sys
+
+    script = tmp_path / "manifesto.py"
+    script.write_text(_bloco_do_manifesto(), encoding="utf-8")
+    arquivo = tmp_path / "anterior.json"
+    arquivo.write_text(
+        json.dumps(anterior) if anterior else "", encoding="utf-8"
+    )
+    counts = json.dumps(
+        [
+            {"t": "silver.matches", "row_count": "12"},
+            {"t": "stream.predicoes_exportacao", "row_count": "7"},
+        ]
+    )
+    saida = subprocess.run(
+        [
+            sys.executable,
+            str(script),
+            counts,
+            "abc123",
+            str(arquivo),
+            *exportados,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    return json.loads(saida)
+
+
+def test_manifesto_completo_lista_so_o_que_foi_exportado(tmp_path):
+    novo = _manifesto(
+        tmp_path,
+        None,
+        [
+            "silver.matches|silver/matches.parquet",
+            "stream.predicoes_exportacao|gold/predictions.parquet",
+        ],
+    )
+    assert novo["commit"] == "abc123"
+    assert [f["path"] for f in novo["files"]] == [
+        "silver/matches.parquet",
+        "gold/predictions.parquet",
+    ]
+
+
+def test_manifesto_so_das_predicoes_mantem_os_outros_arquivos(tmp_path):
+    anterior = {
+        "version": "20261202T092400Z",
+        "files": [
+            {
+                "path": "silver/matches.parquet",
+                "table": "silver.matches",
+                "rows": 10,
+            },
+            {
+                "path": "gold/team_summary.parquet",
+                "table": "gold.team_summary",
+                "rows": 3,
+            },
+            {
+                "path": "gold/predictions.parquet",
+                "table": "stream.predicoes_exportacao",
+                "rows": 5,
+            },
+        ],
+    }
+    novo = _manifesto(
+        tmp_path,
+        anterior,
+        ["stream.predicoes_exportacao|gold/predictions.parquet"],
+    )
+    linhas = {f["path"]: f["rows"] for f in novo["files"]}
+    # o que a plataforma lê continua no manifesto; predições com as linhas novas
+    assert linhas == {
+        "silver/matches.parquet": 12,
+        "gold/team_summary.parquet": 3,
+        "gold/predictions.parquet": 7,
+    }
+    assert novo["version"] > anterior["version"]

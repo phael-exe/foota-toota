@@ -1,6 +1,6 @@
 # ADR 0014: Vídeos de futebol do YouTube dentro do chat
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-11-16
 
 ## Contexto
@@ -38,16 +38,16 @@ candidatos custa 1.
    (`youtube-api-key`), lida só pela conta da API. O texto da busca vem da pergunta de alguém e não
    vai para o log.
 6. **Cache e orçamento protegem a cota.** O mesmo pedido vem do cache (6 h com jogo, 1 h sem, 30 min
-   quando não achou), e a instância faz no máximo `YOUTUBE_BUSCAS_POR_DIA` buscas por dia (padrão 80,
-   no horário de Brasília). Cota estourada ou chave recusada (403 e 429) viram `indisponivel` e a
-   busca descansa uma hora.
+   quando não achou), e a instância faz no máximo `YOUTUBE_BUSCAS_POR_DIA` buscas por dia (padrão 45,
+   máximo 49, no horário de Brasília). Cota estourada ou chave recusada (403 e 429) viram
+   `indisponivel` e a busca descansa uma hora.
 7. **O vídeo chega à tela como dado estruturado (a opção B).** O resultado de `buscar_video` é a
    **única exceção** à regra de que a tela só vê "concluída" ou "falhou". O agente (`agent/tela.py`)
    monta `{video_id, titulo, canal}` a partir do resultado da ferramenta, que a API validou no
    YouTube, e **nunca do texto do modelo**, e só envia se o ID casa com `[A-Za-z0-9_-]{11}`. O
    evento é o `TOOL_CALL_RESULT` que já existe: o assistant-ui entrega o JSON como objeto no
-   `result` da ferramenta, e não há tipo de evento novo. O site confere o ID de novo (`lib/video.ts`):
-   um ID adulterado não vira iframe nem endereço de imagem.
+   `result` da ferramenta, e não há tipo de evento novo. O site confere o ID de novo (o `VideoCard`
+   do design system): um ID adulterado não vira iframe nem endereço de imagem.
 8. **O cartão toca só depois do clique.** O `VideoCard` mostra a miniatura (`i.ytimg.com`, sem
    referrer) e só carrega o player em `youtube-nocookie.com` quando a pessoa toca. Título e canal
    entram como texto. O iframe leva `referrerPolicy="strict-origin-when-cross-origin"`, porque o

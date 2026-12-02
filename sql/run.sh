@@ -23,6 +23,8 @@ fi
 
 : "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
 : "${GCS_BUCKET:?set GCS_BUCKET in .env}"
+# BUCKET in 01_bronze is the private raw bucket, not the public one the exports go to
+: "${GCS_BUCKET_BRONZE:=$GCS_BUCKET-raw}"
 BQ="${BQ_BIN:-bq}"
 if [[ "$BQ" == /* ]]; then
     PATH="$(dirname "$BQ"):$PATH"

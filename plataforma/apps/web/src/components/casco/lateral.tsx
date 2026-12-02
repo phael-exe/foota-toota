@@ -59,7 +59,7 @@ export function Lateral() {
             src={recolhida ? simbolo : marca}
             alt="Smart Soccer Hub, ir para o início"
             className={recolhida ? "size-8" : "h-6.5 w-auto"}
-            priority
+            preload
           />
         </Link>
         <IconButton

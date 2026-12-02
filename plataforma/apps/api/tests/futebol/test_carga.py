@@ -31,7 +31,7 @@ class Falso:
 
 
 def _fonte(pasta: Path, versao: str) -> str:
-    (pasta / "_manifest.json").write_text(json.dumps({"version": versao}))
+    (pasta / "_manifest.json").write_text(json.dumps({"version": versao}), encoding="utf-8")
     return str(pasta)
 
 

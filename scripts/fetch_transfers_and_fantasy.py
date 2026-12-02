@@ -189,7 +189,11 @@ def fetch_football_data_org_standings(env: dict[str, str]) -> None:
 
 
 def sync_to_gcs(env: dict[str, str]) -> bool:
-    bucket = env.get("GCS_BUCKET")
+    # O bronze fica no bucket privado (GCS_BUCKET_BRONZE, por padrão
+    # <GCS_BUCKET>-raw); o público, GCS_BUCKET, só recebe silver, gold e o
+    # manifesto
+    publico = env.get("GCS_BUCKET")
+    bucket = env.get("GCS_BUCKET_BRONZE") or (publico and f"{publico}-raw")
     project = env.get("GCP_PROJECT_ID")
     gcloud_bin = env.get("GCLOUD_BIN", "gcloud")
 
@@ -215,7 +219,7 @@ def sync_to_gcs(env: dict[str, str]) -> bool:
         subprocess.run(
             cmd, env=os_env, capture_output=True, text=True, check=True
         )
-        print("  ✓ Upload para gs://foota-toota-505511 concluído com sucesso!")
+        print(f"  ✓ Upload para gs://{bucket}/ concluído com sucesso!")
         return True
     except subprocess.CalledProcessError as e:
         print(f"  ✗ Erro no upload: {e.stderr}")

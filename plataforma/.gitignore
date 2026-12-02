@@ -1,3 +1,8 @@
+# O .gitignore da raiz do foota-toota é o modelo do Python (lib/, env/, ENV/...). Aqui essas pastas
+# são código e configuração versionados: src/lib/ do web e do design system, env/<APP_ENV>.env.
+!**/src/lib/
+!env/
+
 # Contexto e instruções locais (não versionar)
 .context/
 CLAUDE.local.md

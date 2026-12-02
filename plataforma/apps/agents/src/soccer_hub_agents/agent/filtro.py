@@ -41,8 +41,8 @@ MODERACAO: tuple[tuple[Bloqueio, tuple[str, ...]], ...] = (
 
 CLASSIFICADOR = """\
 Você é o filtro de entrada do assistente do Smart Soccer Hub, uma plataforma de dados de futebol \
-(Brasileirão, Premier League, La Liga e Scottish Premiership: classificações, jogos, times, \
-confrontos, predições e notícias). Você não responde à pessoa: só classifica a mensagem dela.
+(ligas do Brasil e da Europa: classificações, jogos, times, confrontos, predições e notícias). \
+Você não responde à pessoa: só classifica a mensagem dela.
 
 Responda com uma única palavra, um destes rótulos:
 - permitido: qualquer assunto de futebol, de qualquer liga ou país, mesmo um que a plataforma não \
@@ -135,7 +135,7 @@ def _classificador(settings: Settings) -> BaseChatModel:
         "max_tokens": MAX_TOKENS_DO_CLASSIFICADOR,
         "tempo_limite": TEMPO_LIMITE_SEGUNDOS,
     }
-    if settings.ANTHROPIC_API_KEY or settings.AGENTS_LLM_URL:
+    if settings.com_claude:
         return criar_claude(settings, modelo=MODELO_DO_CLASSIFICADOR, **comum)
     return criar_openai(settings, **comum)
 

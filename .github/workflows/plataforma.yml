@@ -1,0 +1,100 @@
+name: Plataforma
+
+# O crivo do Smart Soccer Hub (plataforma/), que o ci.yml da raiz não cobre: ele exclui a pasta do
+# ruff, do ty e do shellcheck. Roda só quando algo em plataforma/ (ou este arquivo) muda.
+# O deploy da plataforma ainda sai do repositório original dela (infra/github.tf); este workflow
+# só verifica.
+on:
+  push:
+    paths: ["plataforma/**", ".github/workflows/plataforma.yml"]
+  pull_request:
+    paths: ["plataforma/**", ".github/workflows/plataforma.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: plataforma-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: plataforma
+
+jobs:
+  check:
+    name: Lint, tipos, testes e contrato
+    runs-on: ubuntu-latest
+    services:
+      # O banco dos testes da API (apps/api/tests/conftest.py: DEFAULT_TEST_URL)
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: soccer_hub
+          POSTGRES_PASSWORD: soccer_hub
+          POSTGRES_DB: soccer_hub_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U soccer_hub -d soccer_hub_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+
+      # A versão do pnpm vem do packageManager do package.json
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: plataforma/package.json
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: plataforma/.nvmrc
+          cache: pnpm
+          cache-dependency-path: plataforma/pnpm-lock.yaml
+
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: plataforma/uv.lock
+
+      - name: Dependências
+        run: |
+          pnpm install --frozen-lockfile
+          uv sync --locked --all-packages
+
+      - name: Lint (prettier, eslint, ruff, DESIGN.md)
+        run: pnpm lint
+
+      - name: Tipos (tsc, pyright)
+        run: pnpm typecheck
+
+      - name: Testes (vitest, pytest)
+        run: pnpm test
+
+      # O cliente TypeScript é gerado do OpenAPI da API (ADR 0003): gerado de novo, não pode mudar
+      - name: Cliente da API em dia com a API
+        run: |
+          pnpm generate
+          git diff --exit-code -- packages/api-client design-system/src
+
+  terraform:
+    name: Terraform (fmt e validate)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plataforma/infra
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.16.5
+
+      - name: fmt
+        run: terraform fmt -check -recursive
+
+      # Sem backend: valida a configuração sem ler o state do bucket nem credencial
+      - name: validate
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate

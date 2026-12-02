@@ -1,6 +1,6 @@
 # ADR 0010: A API lê o bucket do time de dados direto, com recorte e recarga
 
-- **Status:** Proposto; substituído em parte por 0016 (as predições simuladas) e por 0017 (o recorte por liga e a memória)
+- **Status:** Aceito; substituído em parte por 0016 (as predições simuladas) e por 0017 (o recorte por liga e a memória)
 - **Data:** 2026-10-25
 
 ## Contexto

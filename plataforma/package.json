@@ -2,7 +2,7 @@
   "name": "smart-soccer-hub",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.11.2",
+  "packageManager": "pnpm@12.25.1",
   "engines": {
     "node": ">=24.0.0"
   },
@@ -13,8 +13,8 @@
     "test": "TURBO_TELEMETRY_DISABLED=1 turbo run test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "infra:up": "docker compose -f .devcontainer/docker-compose.yml up -d postgres",
-    "infra:down": "docker compose -f .devcontainer/docker-compose.yml stop postgres",
+    "infra:up": "docker compose up -d postgres",
+    "infra:down": "docker compose stop postgres",
     "generate": "TURBO_TELEMETRY_DISABLED=1 turbo run generate",
     "build": "TURBO_TELEMETRY_DISABLED=1 turbo run build",
     "test:e2e": "playwright test",

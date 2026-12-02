@@ -5,7 +5,7 @@ description = "Os agentes do chat: LangGraph com o Claude, lendo os dados só pe
 requires-python = "==3.12.*"
 dependencies = [
     "ag-ui-protocol==1.0.0",
-    "anthropic==1.17.0",
+    "anthropic[vertex]==1.17.0",
     "fastapi==0.143.2",
     "fastmcp==4.1.4",
     "httpx2==2.13.1",

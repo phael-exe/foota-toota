@@ -32,6 +32,17 @@ class Settings(BaseModel):
     # o E2E e o desenvolvimento sem gastar crédito). Recusado em prod.
     AGENTS_LLM_URL: HttpUrl | None = None
     ANTHROPIC_API_KEY: SecretStr | None = None
+    # Por onde o Claude é chamado (ADR 0019): a API da Anthropic, com a chave, ou o Vertex AI do
+    # projeto do GCP, com a conta de serviço de quem roda (sem chave, cobrado no GCP).
+    AGENTS_LLM_PROVEDOR: Literal["anthropic", "vertex"] = "anthropic"
+    # O projeto e a região do Vertex AI. "global" é o recomendado para o Claude; "us", "eu" ou uma
+    # região (us-east5, europe-west1...) prendem o processamento nela.
+    AGENTS_VERTEX_PROJETO: str | None = Field(
+        default=None, pattern=r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$"
+    )
+    AGENTS_VERTEX_REGIAO: str = Field(
+        default="global", pattern=r"^(global|us|eu|[a-z]+-[a-z]+\d+)$"
+    )
     # O fallback (ADR 0012): a OpenAI atende o run quando o Claude falha, ou sozinha quando não há
     # chave da Anthropic. O nome é livre porque os modelos da OpenAI mudam mais que os daqui.
     OPENAI_API_KEY: SecretStr | None = None
@@ -42,6 +53,13 @@ class Settings(BaseModel):
     # Em local, quem chama a rota do agente manda este segredo. No Cloud Run, quem confere é o
     # próprio Cloud Run (o serviço é privado, e só a conta da API o invoca).
     AGENTS_TOKEN_INTERNO: SecretStr | None = None
+
+    @property
+    def com_claude(self) -> bool:
+        """Se o Claude está disponível: com a chave, pelo Vertex AI ou com o LLM falso."""
+        return bool(
+            self.AGENTS_LLM_URL or self.ANTHROPIC_API_KEY or self.AGENTS_LLM_PROVEDOR == "vertex"
+        )
 
 
 class InvalidSettingsError(Exception):
@@ -73,12 +91,17 @@ def parse_settings(environ: Mapping[str, str]) -> Settings:
             issues.append("AGENTS_LLM_URL: o LLM falso não roda em prod")
         if settings.APP_ENV == "prod" and settings.AGENTS_FALLBACK_LLM_URL:
             issues.append("AGENTS_FALLBACK_LLM_URL: a OpenAI falsa não roda em prod")
-        tem_claude = settings.AGENTS_LLM_URL or settings.ANTHROPIC_API_KEY
+        vertex = settings.AGENTS_LLM_PROVEDOR == "vertex"
+        if vertex and not settings.AGENTS_VERTEX_PROJETO:
+            issues.append("AGENTS_VERTEX_PROJETO: obrigatória com AGENTS_LLM_PROVEDOR=vertex")
+        if vertex and settings.ANTHROPIC_API_KEY:
+            # Ficaria sem uso, e quem lê o ambiente acharia que é ela que paga o Claude.
+            issues.append("ANTHROPIC_API_KEY: sem uso com AGENTS_LLM_PROVEDOR=vertex")
         tem_openai = settings.AGENTS_FALLBACK_LLM_URL or settings.OPENAI_API_KEY
-        if not tem_claude and not tem_openai:
+        if not settings.com_claude and not tem_openai:
             issues.append(
                 "ANTHROPIC_API_KEY ou OPENAI_API_KEY: ao menos uma é obrigatória "
-                "(sem o AGENTS_LLM_URL)"
+                "(sem o AGENTS_LLM_URL e sem AGENTS_LLM_PROVEDOR=vertex)"
             )
     if issues or settings is None:
         raise InvalidSettingsError(issues)

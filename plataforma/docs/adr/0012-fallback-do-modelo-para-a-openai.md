@@ -1,7 +1,9 @@
 # ADR 0012: O chat cai para a OpenAI quando o Claude falha
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-11-16
+- **Estado em produção:** desligado. O código existe, mas o `infra/locals.tf` tem
+  `com_openai = false`: os agentes sobem sem a `OPENAI_API_KEY`, e o Claude atende sem reserva.
 
 ## Contexto
 
