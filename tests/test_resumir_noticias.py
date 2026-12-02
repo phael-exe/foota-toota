@@ -46,6 +46,13 @@ def test_a_frase_do_claude_vira_o_resumo():
     )
 
 
+def test_a_tag_repetida_pelo_modelo_sai_da_frase():
+    resposta = _resposta("<noticia>Flamengo bate o Palmeiras no Maracanã.")
+    assert rn.resumo_da_resposta(NOTICIA, resposta) == rn.Resumo(
+        42, "Flamengo bate o Palmeiras no Maracanã.", "claude"
+    )
+
+
 def test_a_frase_cortada_no_limite_de_tokens_cai_no_titulo():
     resumo = rn.resumo_da_resposta(
         NOTICIA, _resposta("Flamengo bate o", "max_tokens")
@@ -112,7 +119,7 @@ def test_a_consulta_pula_o_que_ja_tem_resumo_e_usa_o_id_do_silver():
 
 
 def test_o_teto_de_tokens_e_o_modelo_combinados():
-    assert rn.MAX_TOKENS == 40
+    assert rn.MAX_TOKENS == 128
     assert rn.MODELO == "claude-haiku-5-5"
 
 
