@@ -33,7 +33,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from fetch_bronze import load_env  # noqa: E402
+from comum import carregar_ambiente  # noqa: E402
 
 
 ROOT_DIR = SCRIPTS_DIR.parent
@@ -621,7 +621,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    env = load_env()
+    env = carregar_ambiente()
     sources = {s.strip().lower() for s in args.sources.split(",") if s.strip()}
     exit_code = 0
 

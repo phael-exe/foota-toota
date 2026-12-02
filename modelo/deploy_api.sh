@@ -17,14 +17,10 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
-if [ -f "$root/.env" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . "$root/.env"
-    set +a
-fi
+# shellcheck source=scripts/ambiente.sh
+. "$root/scripts/ambiente.sh"
 
-MODELO_PROJECT_ID="${MODELO_PROJECT_ID:-pdm-bia-505511}"
+MODELO_PROJECT_ID="${MODELO_PROJECT_ID:-$GCP_PROJECT_ID}"
 MODELO_REGIAO="${MODELO_REGIAO:-us-central1}"
 MODELO_PUBLICO="${MODELO_PUBLICO:-0}"
 MODELOS_BUCKET="${MODELOS_BUCKET:-$MODELO_PROJECT_ID-modelos}"
