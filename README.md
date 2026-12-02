@@ -512,18 +512,20 @@ do cliente aceitam o prefixo `PITCHSIDE_` e as da aplicação o prefixo
 | Caminho | Conteúdo |
 | --- | --- |
 | `plataforma/` | Monorepo da plataforma Smart Soccer Hub: `apps/web` (Next.js), `apps/api` (FastAPI), `apps/agents` (LangGraph + Claude), `apps/mcp` (servidor MCP), `design-system/` e `infra/` |
-| `scripts/` | Coleta do batch, atualização das partidas e exportação pública |
+| `scripts/` | O que roda dentro dos jobs: coletas, atualização das partidas e das estatísticas, exportação pública |
 | `sql/` | Camadas bronze, silver e gold, regras de qualidade e tabelas do stream |
 | `streaming/` | Coletor, pipeline Apache Beam, infraestrutura e deploy |
 | `batch/` | Imagem e deploy do Job diário que atualiza o batch e o bucket público |
 | `stats/` | Imagem e deploy do Job diário de estatísticas de times e jogadores |
 | `treino/` | Imagem e deploy do Job de retreino semanal dos modelos |
+| `noticias/` | Imagem e deploy do Job diário de notícias |
 | `orquestracao/` | Airflow: DAGs, docker compose, VM, alerta, aviso, métricas e painel |
 | `modelo/` | API, treino, Dockerfile e deploy no Cloud Run |
+| `infra/` | Preparo do projeto feito à mão: federação do CI (`ci.sh`), segredos (`segredos.sh`) e a leitura das chaves pelos deploys |
+| `config/` | Configuração versionada: os nomes do projeto e dos buckets (`gcp.env`) e a da Big Balls Data |
 | `src/footatoota/` | Configuração do cliente da Big Balls Data |
 | `tests/` | Testes do cliente, do streaming, do modelo e da orquestração |
 | `docs/` | Contratos do pipeline, camada silver e [catálogo de 129 fontes de futebol](docs/fontes-futebol/README.md) |
-| `Dockerfile` | Imagem do job diário de notícias |
 
 ## Desenvolvimento
 
@@ -566,7 +568,7 @@ mudou:
 | `modelo/`, `treino/` | Cloud Run Job `foota-toota-treino` |
 | `modelo/` | Cloud Run `modelo-api` (imagem e revisão) |
 | `streaming/` | Cloud Run Job `foota-toota-coletor` |
-| `src/`, `scripts/`, `Dockerfile`, `pyproject.toml` | Cloud Run Job `foota-toota-news-job` |
+| `noticias/`, `scripts/` | Cloud Run Job `foota-toota-news-job` |
 
 O GitHub entra no GCP sem chave de conta de serviço: o token OIDC do Actions
 vira credencial da conta `github-deployer` por Workload Identity Federation, e
@@ -577,10 +579,10 @@ Football-Data.org e a da Big Balls moram no Secret Manager, e os Jobs as leem
 como variáveis de ambiente (`--update-secrets`). Para preparar uma vez:
 
 ```bash
-scripts/infra_ci.sh      # conta, federação e variáveis do repositório
-scripts/infra_segredos.sh                              # segredos e leitura pela conta dos jobs
-scripts/infra_segredos.sh valor footballdata-api-key   # o valor, lido sem eco
-scripts/infra_segredos.sh valor bigballsdata-api-key
+infra/ci.sh                                    # conta, federação e variáveis do repositório
+infra/segredos.sh                              # segredos e leitura pela conta dos jobs
+infra/segredos.sh valor footballdata-api-key   # o valor, lido sem eco
+infra/segredos.sh valor bigballsdata-api-key
 ```
 
 Com o segredo gravado, o próximo deploy de cada job troca a variável literal

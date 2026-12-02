@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Publica a coleta de notícias (scripts/fetch_news.py, imagem do Dockerfile da raiz) como o Cloud Run
+# Publica a coleta de notícias (scripts/fetch_news.py, imagem de noticias/Dockerfile) como o Cloud Run
 # Job foota-toota-news-job, que o DAG coleta_noticias executa às 06:00 UTC. Cria também um Cloud
 # Scheduler de reserva no mesmo horário, para quando o Airflow não está no ar: com ele no ar,
 # pause a reserva, senão as notícias são coletadas duas vezes.
 #
-#   scripts/deploy_cloud_run_job.sh            # build e deploy
-#   scripts/deploy_cloud_run_job.sh pausar     # pausa o agendamento de reserva
-#   scripts/deploy_cloud_run_job.sh retomar    # retoma o agendamento de reserva
-#   scripts/deploy_cloud_run_job.sh rodar      # executa o job agora
+#   noticias/deploy_job.sh            # build e deploy
+#   noticias/deploy_job.sh pausar     # pausa o agendamento de reserva
+#   noticias/deploy_job.sh retomar    # retoma o agendamento de reserva
+#   noticias/deploy_job.sh rodar      # executa o job agora
 #
 # As APIs (Cloud Run, Scheduler, Cloud Build) e o papel run.invoker da conta padrão do Compute,
 # que o agendamento usa, vêm da infraestrutura do projeto, como nos outros jobs.
@@ -15,17 +15,13 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
-if [ -f "$root/.env" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . "$root/.env"
-    set +a
-fi
+# shellcheck source=scripts/ambiente.sh
+. "$root/scripts/ambiente.sh"
 
-: "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
-: "${GCS_BUCKET:?set GCS_BUCKET in .env}"
+: "${GCP_PROJECT_ID:?defina GCP_PROJECT_ID em config/gcp.env}"
+: "${GCS_BUCKET:?defina GCS_BUCKET em config/gcp.env}"
 # O bronze das notícias vai para o bucket privado
-: "${GCS_BUCKET_BRONZE:=$GCS_BUCKET-raw}"
+: "${GCS_BUCKET_BRONZE:?defina GCS_BUCKET_BRONZE em config/gcp.env}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 # GCP_REGION do .env é a localização do BigQuery (US), não uma região do Cloud Run
 REGIAO=us-central1
@@ -56,8 +52,12 @@ case "${1:-deploy}" in
         ;;
 esac
 
+contexto="$(mktemp -d)"
+trap 'rm -rf "$contexto"' EXIT
+"$root/noticias/contexto.sh" "$contexto"
+
 echo "=== imagem $IMAGEM"
-"$GCLOUD" builds submit "$root" --tag="$IMAGEM" "$project"
+"$GCLOUD" builds submit "$contexto" --tag="$IMAGEM" "$project"
 
 echo "=== Cloud Run Job $JOB"
 # --update-env-vars mantém o que já estava no job (as chaves) e só troca estes

@@ -75,7 +75,6 @@ jobs:
           - nome: coletor
             contexto: streaming
           - nome: noticias
-            contexto: .
     steps:
       - uses: actions/checkout@v5
 

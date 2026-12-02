@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # As chaves de API de um Cloud Run Job, para os deploy_*.sh (source, não executa). Cada chave vem do
-# Secret Manager quando o segredo tem versão ativa (scripts/infra_segredos.sh os cria); senão, do
+# Secret Manager quando o segredo tem versão ativa (infra/segredos.sh os cria); senão, do
 # .env como variável literal, o caminho antigo; senão o job mantém a que já tem (o CD, que nunca vê
 # a chave). Só um job novo, sem segredo, exige a chave no .env.
 #
@@ -43,11 +43,11 @@ chave_do_job() {
             echo "aviso: $var de $JOB já vem de um segredo; o valor do .env fica de fora" >&2
             return
         fi
-        echo "aviso: o segredo $segredo não tem versão ativa (scripts/infra_segredos.sh);" \
+        echo "aviso: o segredo $segredo não tem versão ativa (infra/segredos.sh);" \
             "$var vai como variável literal" >&2
         CHAVES_LITERAIS="$CHAVES_LITERAIS,$var=${!var}"
     elif ! _job_existe "$regiao"; then
-        echo "o primeiro deploy de $JOB precisa do segredo $segredo (scripts/infra_segredos.sh)" \
+        echo "o primeiro deploy de $JOB precisa do segredo $segredo (infra/segredos.sh)" \
             "ou de $var no .env" >&2
         exit 1
     fi
