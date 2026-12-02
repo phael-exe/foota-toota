@@ -11,7 +11,7 @@ Este diretório documenta as fontes de dados avaliadas e ativas na plataforma **
 - [Catálogo CSV](catalogo.csv) e [JSON](catalogo.json): filtros, planilha e futura configuração de conectores.
 - [Dicionário normalizado](dicionario-normalizado.md): **336 campos em 32 entidades**, com significado, tipo, unidade e granularidade; também em [CSV](dicionario-normalizado.csv) e [JSON](dicionario-normalizado.json).
 - [Campos nativos selecionados](campos-nativos.md): **75 campos de sete fontes externas**; [CSV](campos-nativos.csv).
-- [Dicionário dos CSVs existentes](dicionario-bigballs-csv.md): **105 colunas dos oito contratos CSV locais**, mais os caminhos JSON usados na silver; [CSV](dicionario-bigballs-csv.csv).
+- [Dicionário dos CSVs existentes](dicionario-bigballs-csv.csv): **105 colunas dos oito contratos CSV locais**, mais os caminhos JSON usados na silver.
 ## 1. Arquivos de Referência do Catálogo
 
 ## Como ler o resultado
@@ -131,7 +131,7 @@ df = pd.read_csv(url)
 print(df.head())
 ```
 
-A implementação local documenta campos vazios de biografia de jogadores e de contexto de partidas. O SQL de H2H também filtra jogos posteriores à partida consultada. Priorizar uma fonte só por ter o endpoint “players” ou “h2h” não resolve esses problemas; é preciso verificar preenchimento e validade temporal. Ver [dicionário local](dicionario-bigballs-csv.md).
+A implementação local documenta campos vazios de biografia de jogadores e de contexto de partidas. O SQL de H2H também filtra jogos posteriores à partida consultada. Priorizar uma fonte só por ter o endpoint “players” ou “h2h” não resolve esses problemas; é preciso verificar preenchimento e validade temporal. Ver [dicionário local](dicionario-bigballs-csv.csv).
 ---
 
 O modelo normalizado é uma extensão proposta. Nenhum SQL do pipeline foi alterado. A regra local que deriva temporada por corte em agosto é específica do recorte EPL documentado; numa expansão global, obter a edição da competição explicitamente.

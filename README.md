@@ -136,7 +136,7 @@ No BigQuery, três views juntam o histórico do batch com o stream:
 | View | O que mostra |
 | --- | --- |
 | `gold.partidas_unificadas` | Partidas da silver (`origem = 'batch'`) e o último estado de cada partida do stream (`origem = 'stream'`), com os mesmos ids de clube |
-| `gold.partidas_atual` | O estado mais recente de cada partida entre batch e stream ao vivo: o que a plataforma lê |
+| `gold.partidas_atual` | O estado mais recente de cada partida entre batch e stream ao vivo (a plataforma não lê o BigQuery: lê só o bucket público) |
 | `gold.predicoes` | Uma linha por predição, lida de `stream.partidas`, com `kickoff_utc` e a prova de que veio antes do jogo: `prevista_antes_do_jogo` (ao vivo) e `features_antes_do_jogo` (replay) |
 | `gold.predicoes_avaliadas` | Cada predição ao lado do resultado real, quando a partida termina, e se o modelo acertou |
 
@@ -467,9 +467,7 @@ curl -s -X POST https://modelo-api-6rohqft3pa-uc.a.run.app/predict \
 O serviço escala a zero: a primeira chamada depois de um tempo parado leva
 cerca de 25 segundos, porque carrega a gold e os modelos; as seguintes
 respondem em menos de meio segundo. Formatos das mensagens, tabelas e permissões estão
-em [docs/arquitetura/contratos.md](docs/arquitetura/contratos.md), e um
-roteiro de demonstração em
-[docs/arquitetura/demo-modelo.md](docs/arquitetura/demo-modelo.md).
+em [docs/arquitetura/contratos.md](docs/arquitetura/contratos.md).
 
 ### Cliente da API Big Balls
 
@@ -560,6 +558,7 @@ mudou:
 | `modelo/`, `treino/` | Cloud Run Job `foota-toota-treino` |
 | `modelo/` | Cloud Run `modelo-api` (imagem e revisão) |
 | `streaming/` | Cloud Run Job `foota-toota-coletor` |
+| `src/`, `scripts/`, `Dockerfile`, `pyproject.toml` | Cloud Run Job `foota-toota-news-job` |
 
 O GitHub entra no GCP sem chave de conta de serviço: o token OIDC do Actions
 vira credencial da conta `github-deployer` por Workload Identity Federation, e
@@ -573,7 +572,8 @@ preparar uma vez:
 scripts/infra_ci.sh      # conta, federação e variáveis do repositório
 ```
 
-O Dataflow (Flex Template) e os DAGs na VM continuam com
+As imagens vão para o Artifact Registry, no repositório `foota-toota` em `us-central1`
+(o `gcr.io` foi descontinuado). O Dataflow (Flex Template) e os DAGs na VM continuam com
 `streaming/dataflow.sh template` e `orquestracao/vm.sh enviar`.
 
 ## Licença
