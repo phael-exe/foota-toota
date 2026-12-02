@@ -61,9 +61,11 @@ export function Conversa({ sugestoes, pergunta }: { sugestoes: string[]; pergunt
   return (
     <ThreadPrimitive.Root
       className={cn(
-        // A altura é a da tela menos o casco (aviso dos dados, margens e rodapé).
+        // A altura é a da tela menos o casco (aviso dos dados, margens e rodapé) e, quando ela
+        // aparece, a faixa de notícias (h-10).
         "flex h-[calc(100dvh-calc(var(--spacing)*82))] min-h-96 min-w-0 flex-col gap-5",
-        "lg:h-[calc(100dvh-calc(var(--spacing)*38))]",
+        "com-faixa:h-[calc(100dvh-calc(var(--spacing)*92))]",
+        "lg:h-[calc(100dvh-calc(var(--spacing)*38))] lg:com-faixa:h-[calc(100dvh-calc(var(--spacing)*48))]",
         vazia && "justify-center",
       )}
     >

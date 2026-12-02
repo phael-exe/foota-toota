@@ -4,3 +4,17 @@
 @import "@soccer-hub/design-system/theme.css";
 /* A biblioteca chega por node_modules, que o Tailwind não varre: as classes dela entram por aqui. */
 @source "../../../../design-system/src";
+
+/* A faixa de notícias do pé (components/casco/faixa-de-noticias.tsx): a lista vem duas vezes, e
+   andar metade da largura fecha a volta sem emenda. A duração vem da quantidade de notícias. */
+@theme {
+  --animate-faixa: faixa 80s linear infinite;
+  @keyframes faixa {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+/* Quando a faixa aparece: as telas que medem a tela inteira (o chat) descontam a altura dela. */
+@custom-variant com-faixa (:root:has([data-faixa-de-noticias]) &);
