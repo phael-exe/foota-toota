@@ -1,6 +1,7 @@
 """O engine sem banco nenhum: a URL do Cloud SQL e o tamanho do pool (ADR 0018)."""
 
 import pytest
+from sqlalchemy.pool import QueuePool
 
 from soccer_hub_api.db import MAX_OVERFLOW, POOL_SIZE, create_engine
 from soccer_hub_api.settings import parse_database_url
@@ -34,6 +35,8 @@ async def test_the_pool_fits_two_api_instances_in_the_cloud_sql_connections() ->
     assert 2 * (POOL_SIZE + MAX_OVERFLOW) + 1 + 3 < 25
     engine = create_engine("postgresql+psycopg://u:p@127.0.0.1:1/soccer_hub_test")
     try:
+        # O engine assíncrono usa o AsyncAdaptedQueuePool, uma subclasse do QueuePool
+        assert isinstance(engine.pool, QueuePool)
         assert engine.pool.size() == POOL_SIZE
     finally:
         await engine.dispose()
