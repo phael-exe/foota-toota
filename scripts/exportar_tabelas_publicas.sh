@@ -44,7 +44,7 @@ GCLOUD="${GCLOUD_BIN:-gcloud}"
 silver=(teams matches matches_brasileirao matches_epl matches_serie_a
         standings match_stats match_goals match_odds
         match_tactics match_weather news_articles transfers player_valuations
-        players player_match_stats player_season_stats)
+        players player_match_stats player_season_stats team_map)
 # As fatias por liga são o que a API do modelo e o treino leem (modelo/api/config.py)
 ligas=(brasileirao epl serie_a la_liga bundesliga ligue_1 eredivisie primeira_liga championship)
 gold=()

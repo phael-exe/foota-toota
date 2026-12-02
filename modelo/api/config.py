@@ -13,6 +13,9 @@ RAIZ = Path(__file__).resolve().parents[2]
 PIPELINE = "pdm-bia-505511"
 
 DADOS = "https://storage.googleapis.com/foota-toota-505511"
+# O de-para de clubes da silver (silver.team_map), exportado com as tabelas
+# públicas: o id de um clube em cada fonte -> o id da silver
+DE_PARA_CLUBES = "silver/team_map.parquet"
 
 CLASSES = ("home", "draw", "away")
 
@@ -43,7 +46,6 @@ class Liga:
     competicao: str  # código do Football-Data.org nos eventos
     modelo: str  # display_name no Model Registry
     gold: str  # arquivo no bucket público
-    bronze_fdorg: str | None = None  # partidas do Football-Data.org
 
 
 LIGAS = {
@@ -54,14 +56,12 @@ LIGAS = {
             "BSA",
             "boosted_tree_brasileirao",
             "gold/match_features_brasileirao.parquet",
-            "bronze/football_data_org/competition=BSA/matches.jsonl",
         ),
         Liga(
             "epl",
             "PL",
             "boosted_tree_epl",
             "gold/match_features_epl.parquet",
-            "bronze/football_data_org/competition=PL/matches.jsonl",
         ),
         # As ligas europeias com jogos futuros no Football-Data.org; o
         # histórico vem do Football-Data.co.uk desde 2022/23
@@ -71,7 +71,6 @@ LIGAS = {
                 codigo,
                 f"boosted_tree_{league_id}",
                 f"gold/match_features_{league_id}.parquet",
-                f"bronze/football_data_org/competition={codigo}/matches.jsonl",
             )
             for league_id, codigo in (
                 ("serie_a", "SA"),

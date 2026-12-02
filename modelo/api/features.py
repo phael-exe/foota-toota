@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import io
-import json
 import logging
 import threading
 import time
 from collections.abc import Callable
 
-from .config import Liga, agora
+from .config import DE_PARA_CLUBES, Liga, agora
 
 
 log = logging.getLogger("modelo")
@@ -101,11 +100,10 @@ class Features:
             )
             for linha in linhas
         }
-        if self.liga.bronze_fdorg:
-            try:
-                self._clubes = self._clubes_fdorg()
-            except Exception:
-                log.exception("%s: de-para de clubes", self.liga.league_id)
+        try:
+            self._clubes = self._clubes_fdorg()
+        except Exception:
+            log.exception("%s: de-para de clubes", self.liga.league_id)
         self._lido_em = self._relogio()
         self.lido_em = agora()
         log.info(
@@ -116,22 +114,14 @@ class Features:
         )
 
     def _clubes_fdorg(self) -> dict[str, str]:
-        """Id do clube no Football-Data.org -> id da silver, pelas partidas
-        que a gold guarda com o id `fdorg_` (as agendadas)."""
-        url = f"{self._url}/{self.liga.bronze_fdorg}"
-        clubes: dict[str, str] = {}
-        for texto in self._baixar(url).decode("utf-8").splitlines():
-            if not texto.strip():
-                continue
-            partida = json.loads(texto)
-            linha = self._por_id.get(f"fdorg_{partida.get('id')}")
-            if linha is None:
-                continue
-            for lado, coluna in (
-                ("homeTeam", "home_team_id"),
-                ("awayTeam", "away_team_id"),
-            ):
-                clube = (partida.get(lado) or {}).get("id")
-                if clube is not None:
-                    clubes[str(clube)] = linha[coluna]
-        return clubes
+        """Id do clube no Football-Data.org -> id da silver, pelo de-para
+        público da silver: o evento do replay e do coletor traz o id fdorg_
+        de um jogo que a gold pode guardar com o id de outra fonte."""
+        url = f"{self._url}/{DE_PARA_CLUBES}"
+        colunas = ["source_id", "raw_team_id", "team_id"]
+        linhas = self._ler(self._baixar(url), colunas)
+        return {
+            str(linha["raw_team_id"]): linha["team_id"]
+            for linha in linhas
+            if linha["source_id"] == "football_data_org" and linha["team_id"]
+        }
