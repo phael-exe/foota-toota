@@ -11,7 +11,7 @@ MINIMO = {"AGENTS_MCP_URL": "http://127.0.0.1:8002/mcp", "ANTHROPIC_API_KEY": "c
 
 
 def _arquivo(nome: str) -> dict[str, str]:
-    linhas = (ENV_DIR / f"{nome}.env").read_text().splitlines()
+    linhas = (ENV_DIR / f"{nome}.env").read_text(encoding="utf-8").splitlines()
     pares = (linha.split("=", 1) for linha in linhas if "=" in linha and not linha.startswith("#"))
     return {chave.strip(): valor.strip() for chave, valor in pares}
 

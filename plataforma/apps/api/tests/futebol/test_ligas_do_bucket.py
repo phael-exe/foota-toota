@@ -28,7 +28,7 @@ def com_o_toml(
     crus: DadosCrus, texto: str, pasta: Path, monkeypatch: pytest.MonkeyPatch
 ) -> DadosFutebol:
     toml = pasta / "ligas.toml"
-    toml.write_text(texto)
+    toml.write_text(texto, encoding="utf-8")
     monkeypatch.setattr(modulo, "LIGAS_TOML", toml)
     return normalizar(crus)
 

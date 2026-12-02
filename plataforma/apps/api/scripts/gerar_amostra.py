@@ -99,7 +99,8 @@ def main(destino_base: Path) -> None:
             indent=2,
             ensure_ascii=False,
         )
-        + "\n"
+        + "\n",
+        encoding="utf-8",
     )
 
     tamanho = sum(f.stat().st_size for f in destino.rglob("*") if f.is_file()) / 1024 / 1024

@@ -150,7 +150,7 @@ async def main() -> None:
     parser.add_argument("--respostas", action="store_true", help="imprime cada resposta")
     args = parser.parse_args()
 
-    base = tomllib.loads(PERGUNTAS.read_text())
+    base = tomllib.loads(PERGUNTAS.read_text(encoding="utf-8"))
     casos = [c for c in base["caso"] if not args.casos or c["id"] in args.casos]
     agora = datetime.fromisoformat(base["agora"])
     # Sem o log no terminal: o relatório é a saída. O capture_logs pega o "run encerrado".
