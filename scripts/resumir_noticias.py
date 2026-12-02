@@ -44,6 +44,8 @@ MODELO = "claude-haiku-5-5"
 # caracteres em 40 tokens, e com 40 a maioria das frases saía cortada (e virava
 # o título). 128 deixa folga para qualquer idioma.
 MAX_TOKENS = 128
+# O SISTEMA pede até 70 caracteres; mais que o dobro disso vira o título
+FRASE_MAX = 140
 # Quantas notícias por execução e de quantos dias para trás
 LIMITE = 300
 JANELA_DIAS = 3
@@ -145,7 +147,10 @@ def resumo_da_resposta(noticia: Noticia, resposta) -> Resumo:
     )
     # De vez em quando o modelo repete a tag da mensagem no começo da frase
     texto = re.sub(r"</?noticia>", "", texto).strip()
-    if resposta.stop_reason == "end_turn" and texto:
+    # Mais de uma linha ou o dobro do pedido não é a frase do letreiro: é o
+    # modelo comentando a notícia ou se corrigindo
+    no_formato = "\n" not in texto and len(texto) <= FRASE_MAX
+    if resposta.stop_reason == "end_turn" and texto and no_formato:
         return Resumo(noticia.article_id, texto, "claude")
     return Resumo(noticia.article_id, noticia.titulo, "titulo")
 
