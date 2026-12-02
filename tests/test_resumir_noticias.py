@@ -46,6 +46,22 @@ def test_a_frase_do_claude_vira_o_resumo():
     )
 
 
+def test_o_comentario_do_modelo_no_lugar_da_frase_cai_no_titulo():
+    # Os dois casos que apareceram na primeira execução com o teto de 128
+    em_tres_linhas = _resposta(
+        "Ex-Premier League star, 46, appointed boss of OH Leuven.\n\n"
+        "Ajuste: a frase correta, no idioma da notícia:\n\n"
+        "Former Premier League star appointed boss of OH Leuven"
+    )
+    comentario = _resposta(
+        "A notícia é um texto sem fato concreto, apenas um título sobre um "
+        "jogo antigo do United na Champions League numa quinta-feira, sem "
+        "placar nem detalhes."
+    )
+    for resposta in (em_tres_linhas, comentario):
+        assert rn.resumo_da_resposta(NOTICIA, resposta).origem == "titulo"
+
+
 def test_a_tag_repetida_pelo_modelo_sai_da_frase():
     resposta = _resposta("<noticia>Flamengo bate o Palmeiras no Maracanã.")
     assert rn.resumo_da_resposta(NOTICIA, resposta) == rn.Resumo(
