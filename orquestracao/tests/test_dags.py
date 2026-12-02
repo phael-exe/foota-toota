@@ -19,6 +19,7 @@ ESPERADOS = {
     "streaming_janela",
     "batch_diario",
     "treino_semanal",
+    "monitoramento_modelo",
 }
 
 
@@ -58,6 +59,34 @@ def test_batch_avisa_so_depois_que_a_plataforma_carregou(bag):
     assert dag.get_task("atualizar").retries == 0
 
 
+def _args(operador) -> list[str]:
+    return operador.overrides["container_overrides"][0]["args"]
+
+
+def test_batch_repreve_com_a_gold_nova_em_paralelo_ao_aviso(bag):
+    dag = bag.dags["batch_diario"]
+    antes = {t: dag.get_task(t).upstream_task_ids for t in dag.task_ids}
+    assert _args(dag.get_task("atualizar")) == ["dados"]
+    assert antes["exportada_em"] == {"versao_nova"}
+    assert antes["api_recarregou"] == {"exportada_em"}
+    assert antes["repredizer"] == {"api_recarregou"}
+    assert _args(dag.get_task("repredizer")) == ["repredizer"]
+    # a repredição não segura o aviso dos dados, que já estão no ar
+    assert "repredizer" not in dag.get_task("avisar_time").upstream_list
+    assert not dag.get_task("repredizer").downstream_task_ids
+
+
+def test_batch_emite_o_ativo_que_dispara_o_monitoramento(bag):
+    emite = {
+        a.uri for a in bag.dags["batch_diario"].get_task("versao_nova").outlets
+    }
+    monitor = bag.dags["monitoramento_modelo"]
+    assert emite == {"gs://foota-toota-505511/_manifest.json"}
+    assert list(monitor.timetable.asset_condition.objects) == list(
+        bag.dags["batch_diario"].get_task("versao_nova").outlets
+    )
+
+
 def test_stats_diario_roda_antes_do_batch_e_sem_retry(bag):
     dag = bag.dags["stats_diario"]
     assert dag.schedule == "0 7 * * *"
@@ -77,3 +106,31 @@ def test_treino_semanal_roda_depois_do_batch_e_sem_retry(bag):
     # segunda 10:00 UTC: o batch_diario das 09:00 já atualizou a gold
     assert dag.schedule == "0 10 * * 1"
     assert dag.get_task("retreino").retries == 0
+
+
+def test_treino_espera_a_gold_do_dia_e_repreve_depois(bag):
+    dag = bag.dags["treino_semanal"]
+    antes = {t: dag.get_task(t).upstream_task_ids for t in dag.task_ids}
+    assert antes["retreino"] == {"gold_do_dia", "argumentos"}
+    assert antes["fim_do_retreino"] == {"retreino"}
+    assert antes["api_recarregou"] == {"fim_do_retreino"}
+    assert antes["repredizer"] == {"api_recarregou"}
+    assert _args(dag.get_task("repredizer")) == ["repredizer"]
+    assert dag.params["ligas"] == []
+
+
+def test_monitoramento_dispara_o_treino_so_das_ligas_degradadas(bag):
+    dag = bag.dags["monitoramento_modelo"]
+    retreinar = dag.get_task("retreinar")
+    assert retreinar.trigger_dag_id == "treino_semanal"
+    assert retreinar.upstream_task_ids == {"decidir"}
+    assert dag.get_task("decidir").upstream_task_ids == {"desempenho"}
+
+
+def test_monitoramento_agendado_usa_as_regras_de_producao(bag):
+    # o ativo dispara sem conf: os padrões são os valores de foota.config
+    params = bag.dags["monitoramento_modelo"].params
+    assert params["forcar_ligas"] == []
+    assert params["minimo"] == 50
+    assert params["z_limite"] == 2.33
+    assert params["ignorar_intervalo"] is False
