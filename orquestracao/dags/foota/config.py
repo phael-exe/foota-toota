@@ -17,7 +17,10 @@ JOB_TREINO = "foota-toota-treino"
 JOB_DATAFLOW = "foota-toota-partidas"
 API = "modelo-api"
 
-BUCKET_BRONZE = "foota-toota-505511"
+# O público tem só silver, gold e o manifesto; o bronze e os backups ficam no
+# privado
+BUCKET_PUBLICO = "foota-toota-505511"
+BUCKET_BRONZE = f"{BUCKET_PUBLICO}-raw"
 BUCKET_STREAM = "foota-toota-505511-stream"
 TEMPLATE_DATAFLOW = f"gs://{BUCKET_STREAM}/dataflow/templates/partidas.json"
 ASSINATURA_EVENTOS = f"projects/{PROJETO}/subscriptions/eventos-dataflow"
@@ -55,7 +58,9 @@ TIMEOUT_HEALTH_S = 60
 # --- publicação para a plataforma (Smart Soccer Hub) ---
 # A plataforma lê o bucket público por HTTPS e relê o _manifest.json a cada
 # 30 minutos, na próxima requisição; troca os dados quando a versão muda
-MANIFESTO_URL = f"https://storage.googleapis.com/{BUCKET_BRONZE}/_manifest.json"
+MANIFESTO_URL = (
+    f"https://storage.googleapis.com/{BUCKET_PUBLICO}/_manifest.json"
+)
 PLATAFORMA_URL = os.environ.get(
     "PLATAFORMA_URL",
     "https://soccer-hub-web-259292887756.us-central1.run.app",
@@ -86,7 +91,7 @@ TIMEOUT_HTTP_S = 30
 # --- ciclo do modelo (foota/modelo.py) ---
 # O evento "o bucket público tem dados novos": o batch_diario o emite quando o
 # manifesto muda de versão, e o monitoramento_modelo roda a partir dele
-ATIVO_PUBLICACAO = f"gs://{BUCKET_BRONZE}/_manifest.json"
+ATIVO_PUBLICACAO = f"gs://{BUCKET_PUBLICO}/_manifest.json"
 # A API relê a gold e confere o alias do Registry a cada 600 s, na próxima
 # requisição (RECARREGAR_SEGUNDOS); com um minuto de folga, toda instância que
 # leu antes do evento já relê no primeiro pedido da repredição

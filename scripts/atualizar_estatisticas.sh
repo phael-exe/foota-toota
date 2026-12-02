@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Atualiza estatísticas de times e jogadores no batch (Cloud Run Job foota-toota-stats-job):
 #   1. baixa do bucket o acumulado incremental do Big Balls Data (se existir);
-#   2. faz backup do bronze atual dessas fontes em gs://$GCS_BUCKET/backup/<timestamp>/bronze/;
+#   2. faz backup do bronze atual dessas fontes em gs://$GCS_BUCKET_BRONZE/backup/<timestamp>/bronze/;
 #   3. executa scripts/fetch_stats.py (Big Balls Data incremental Top-5 + Football-Data.org
 #      /teams e /scorers das 10 ligas + FPL temporada atual);
-#   4. sobe os novos arquivos para gs://$GCS_BUCKET/bronze/;
+#   4. sobe os novos arquivos para gs://$GCS_BUCKET_BRONZE/bronze/;
 #   5. reconstrói as tabelas bronze, silver e gold de estatísticas com as checagens;
 #   6. reexporta o bucket público (_manifest.json por último).
 set -euo pipefail
@@ -20,6 +20,10 @@ fi
 
 : "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
 : "${GCS_BUCKET:?set GCS_BUCKET in .env}"
+# O bronze e os backups ficam no bucket privado; o público (GCS_BUCKET) só tem silver, gold e o
+# manifesto, que scripts/exportar_tabelas_publicas.sh grava
+: "${GCS_BUCKET_BRONZE:=$GCS_BUCKET-raw}"
+export GCS_BUCKET_BRONZE
 BQ="${BQ_BIN:-bq}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 read -r -a python <<< "${PYTHON_BIN:-uv run python}"
@@ -28,21 +32,21 @@ sources=(bbd_matches_recent bbd_player_match_stats fdorg_squads fdorg_scorers fp
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 
 mkdir -p "$root/data/bronze/bbd_player_match_stats"
-if "$GCLOUD" storage ls "gs://$GCS_BUCKET/bronze/bbd_player_match_stats/" \
+if "$GCLOUD" storage ls "gs://$GCS_BUCKET_BRONZE/bronze/bbd_player_match_stats/" \
     --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
     echo "=== baixando incremental atual de bbd_player_match_stats"
-    "$GCLOUD" storage cp -r "gs://$GCS_BUCKET/bronze/bbd_player_match_stats" \
+    "$GCLOUD" storage cp -r "gs://$GCS_BUCKET_BRONZE/bronze/bbd_player_match_stats" \
         "$root/data/bronze/" --project="$GCP_PROJECT_ID"
 fi
 
-echo "=== backup do bronze de estatísticas em gs://$GCS_BUCKET/backup/$stamp/"
+echo "=== backup do bronze de estatísticas em gs://$GCS_BUCKET_BRONZE/backup/$stamp/"
 for dir in "${sources[@]}"; do
-    if ! "$GCLOUD" storage ls "gs://$GCS_BUCKET/bronze/$dir/" \
+    if ! "$GCLOUD" storage ls "gs://$GCS_BUCKET_BRONZE/bronze/$dir/" \
         --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
         continue
     fi
-    "$GCLOUD" storage cp -r "gs://$GCS_BUCKET/bronze/$dir" \
-        "gs://$GCS_BUCKET/backup/$stamp/bronze/" --project="$GCP_PROJECT_ID"
+    "$GCLOUD" storage cp -r "gs://$GCS_BUCKET_BRONZE/bronze/$dir" \
+        "gs://$GCS_BUCKET_BRONZE/backup/$stamp/bronze/" --project="$GCP_PROJECT_ID"
 done
 
 seen_file="$(mktemp)"
@@ -58,10 +62,10 @@ cd "$root"
     --max-bbd-stats "${MAX_BBD_STATS:-600}" \
     --data-dir "$root/data/bronze"
 
-echo "=== upload para gs://$GCS_BUCKET/bronze/"
+echo "=== upload para gs://$GCS_BUCKET_BRONZE/bronze/"
 for dir in "${sources[@]}"; do
     "$GCLOUD" storage cp -r "$root/data/bronze/$dir" \
-        "gs://$GCS_BUCKET/bronze/" --project="$GCP_PROJECT_ID"
+        "gs://$GCS_BUCKET_BRONZE/bronze/" --project="$GCP_PROJECT_ID"
 done
 
 echo "=== bronze -> silver -> gold (estatísticas)"

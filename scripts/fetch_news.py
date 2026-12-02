@@ -478,7 +478,9 @@ def run_news_ingestion(reset_seen: bool = False) -> int:
 def sync_news_to_gcs_and_bq() -> None:
     """Envia as notícias para o GCS e recria a tabela bronze no BigQuery."""
     env = load_env()
-    bucket = env.get("GCS_BUCKET", "foota-toota-505511")
+    # O bronze vai para o bucket privado, como nas outras coletas
+    publico = env.get("GCS_BUCKET", "foota-toota-505511")
+    bucket = env.get("GCS_BUCKET_BRONZE") or f"{publico}-raw"
     project = env.get("GCP_PROJECT_ID", "pdm-bia-505511")
     # Do PATH, como nos scripts de shell (GCLOUD_BIN/BQ_BIN no .env mudam)
     gcloud_bin = env.get("GCLOUD_BIN", "gcloud")

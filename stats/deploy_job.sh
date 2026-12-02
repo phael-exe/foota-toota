@@ -21,6 +21,8 @@ fi
 
 : "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
 : "${GCS_BUCKET:?set GCS_BUCKET in .env}"
+# O bronze vai para o bucket privado; o público só tem silver, gold e o manifesto
+: "${GCS_BUCKET_BRONZE:=$GCS_BUCKET-raw}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 REGIAO=us-central1
 JOB=foota-toota-stats-job

@@ -29,6 +29,7 @@ fi
 : "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
 : "${GCS_BUCKET:?set GCS_BUCKET in .env}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
+: "${GCS_BUCKET_BRONZE:=$GCS_BUCKET-raw}"
 # GCP_REGION do .env é a localização do BigQuery (US), não uma região do Cloud Run
 REGIAO=us-central1
 JOB=foota-toota-batch

@@ -24,6 +24,8 @@ fi
 
 : "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
 : "${GCS_BUCKET:?set GCS_BUCKET in .env}"
+# O bronze das notícias vai para o bucket privado
+: "${GCS_BUCKET_BRONZE:=$GCS_BUCKET-raw}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 # GCP_REGION do .env é a localização do BigQuery (US), não uma região do Cloud Run
 REGIAO=us-central1
@@ -62,7 +64,7 @@ echo "=== Cloud Run Job $JOB"
 "$GCLOUD" run jobs deploy "$JOB" \
     --image="$IMAGEM" \
     --region="$REGIAO" \
-    --update-env-vars="GCP_PROJECT_ID=$GCP_PROJECT_ID,GCS_BUCKET=$GCS_BUCKET" \
+    --update-env-vars="GCP_PROJECT_ID=$GCP_PROJECT_ID,GCS_BUCKET=$GCS_BUCKET,GCS_BUCKET_BRONZE=$GCS_BUCKET_BRONZE" \
     --memory=512Mi \
     --cpu=1 \
     --max-retries=1 \

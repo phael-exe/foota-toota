@@ -16,7 +16,7 @@
 # gold que a API já tem, e a exportação do fim leva as predições.
 #
 # Antes de sobrescrever o bronze, a versão anterior dessas pastas vai para
-# gs://$GCS_BUCKET/backup/<timestamp>/bronze/. As demais fontes (Big Balls, Transfermarkt, FPL,
+# gs://$GCS_BUCKET_BRONZE/backup/<timestamp>/bronze/. As demais fontes (Big Balls, Transfermarkt, FPL,
 # notícias) não são coletadas aqui; as notícias que o job diário (foota-toota-news-job) deixou no
 # bucket entram no bronze do BigQuery antes da silver, para a plataforma não parar nelas.
 set -euo pipefail
@@ -32,6 +32,10 @@ fi
 
 : "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
 : "${GCS_BUCKET:?set GCS_BUCKET in .env}"
+# O bronze e os backups ficam no bucket privado; o público (GCS_BUCKET) só tem silver, gold e o
+# manifesto, que scripts/exportar_tabelas_publicas.sh grava
+: "${GCS_BUCKET_BRONZE:=$GCS_BUCKET-raw}"
+export GCS_BUCKET_BRONZE
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 # o Python da coleta: o do projeto (uv) na máquina, o da imagem no Cloud Run Job (PYTHON_BIN)
 read -r -a python <<< "${PYTHON_BIN:-uv run python}"
@@ -70,14 +74,14 @@ sources=(football_data_org football_data_org_standings football_data_uk football
          football_data_uk_fixtures football_data_uk_epl_historico)
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 
-echo "=== backup do bronze atual em gs://$GCS_BUCKET/backup/$stamp/"
+echo "=== backup do bronze atual em gs://$GCS_BUCKET_BRONZE/backup/$stamp/"
 for dir in "${sources[@]}"; do
     # uma fonte nova ainda não tem pasta no bucket: não há o que guardar
-    if ! "$GCLOUD" storage ls "gs://$GCS_BUCKET/bronze/$dir/" --project="$GCP_PROJECT_ID" \
+    if ! "$GCLOUD" storage ls "gs://$GCS_BUCKET_BRONZE/bronze/$dir/" --project="$GCP_PROJECT_ID" \
         >/dev/null 2>&1; then
         continue
     fi
-    "$GCLOUD" storage cp -r "gs://$GCS_BUCKET/bronze/$dir" "gs://$GCS_BUCKET/backup/$stamp/bronze/" \
+    "$GCLOUD" storage cp -r "gs://$GCS_BUCKET_BRONZE/bronze/$dir" "gs://$GCS_BUCKET_BRONZE/backup/$stamp/bronze/" \
         --project="$GCP_PROJECT_ID"
 done
 
@@ -106,9 +110,9 @@ time.sleep(61)
 ftf.fetch_football_data_org_standings(env)
 EOF
 
-echo "=== upload para gs://$GCS_BUCKET/bronze/"
+echo "=== upload para gs://$GCS_BUCKET_BRONZE/bronze/"
 for dir in "${sources[@]}"; do
-    "$GCLOUD" storage cp -r "data/bronze/$dir" "gs://$GCS_BUCKET/bronze/" --project="$GCP_PROJECT_ID"
+    "$GCLOUD" storage cp -r "data/bronze/$dir" "gs://$GCS_BUCKET_BRONZE/bronze/" --project="$GCP_PROJECT_ID"
 done
 
 echo "=== bronze (só as fontes coletadas) -> gold"

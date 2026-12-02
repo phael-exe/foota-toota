@@ -29,7 +29,7 @@ def test_argumentos_do_replay_apontam_o_arquivo_da_competicao():
         "producer.py",
         "replay",
         "--arquivo",
-        "gs://foota-toota-505511/bronze/football_data_org/"
+        "gs://foota-toota-505511-raw/bronze/football_data_org/"
         "competition=PL/matches.jsonl",
         "--temporada",
         "2026",

@@ -124,12 +124,13 @@ Qualquer pessoa pode carregar os dados diretamente do bucket público:
 ```python
 import pandas as pd
 
-### Lacunas reais da base atual
-# Exemplo: Brasileirão completo direto do GCS público
-url = "https://storage.googleapis.com/foota-toota-505511/bronze/brasileirao_historico/campeonato_brasileiro_full.csv"
+# Exemplo: as partidas do Brasileirão da silver, direto do bucket público (o bronze é privado)
+url = "https://storage.googleapis.com/foota-toota-505511/silver/matches_brasileirao.csv"
 df = pd.read_csv(url)
 print(df.head())
 ```
+
+### Lacunas reais da base atual
 
 A implementação local documenta campos vazios de biografia de jogadores e de contexto de partidas. O SQL de H2H também filtra jogos posteriores à partida consultada. Priorizar uma fonte só por ter o endpoint “players” ou “h2h” não resolve esses problemas; é preciso verificar preenchimento e validade temporal. Ver [dicionário local](dicionario-bigballs-csv.csv).
 ---

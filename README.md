@@ -79,8 +79,10 @@ flowchart LR
 ### Batch
 
 1. **Bronze.** Os scripts de `scripts/` baixam cada fonte para `data/bronze/`
-   e sobem os arquivos para `gs://GCS_BUCKET/bronze/`. Em `sql/01_bronze`,
-   cada fonte vira uma tabela externa sobre o bucket e uma tabela nativa.
+   e sobem os arquivos para `gs://GCS_BUCKET_BRONZE/bronze/`, um bucket
+   privado (o público só recebe silver, gold e o manifesto). Em
+   `sql/01_bronze`, cada fonte vira uma tabela externa sobre o bucket e uma
+   tabela nativa.
 2. **Silver.** `sql/02_silver` monta o modelo canônico: partidas, clubes,
    jogadores, odds, estatísticas, classificação, notícias, transferências.
    Os ids de clube das várias fontes são unificados: `silver.team_map` liga
@@ -303,7 +305,8 @@ Preencha o `.env`:
 | Variável | Para quê |
 | --- | --- |
 | `GCP_PROJECT_ID` | Projeto do BigQuery, Pub/Sub, Dataflow e do coletor |
-| `GCS_BUCKET` | Bucket do bronze e das tabelas públicas |
+| `GCS_BUCKET` | Bucket público: silver, gold e o manifesto |
+| `GCS_BUCKET_BRONZE` | Bucket privado do bronze e dos backups; sem ela, `<GCS_BUCKET>-raw` |
 | `FOOTBALLDATA_API_KEY` | Chave do Football-Data.org, usada pelo batch e pelo coletor |
 | `BIGBALLSDATA_API_KEY` | Chave da Big Balls Data |
 | `MODELO_PROJECT_ID` | Projeto dos modelos e da API; sem ela, vale `GCP_PROJECT_ID` |
@@ -321,11 +324,16 @@ gcloud auth login
 uv run python scripts/fetch_bronze.py                 # Football-Data.co.uk e .org, Brasileirão, RSS
 uv run python scripts/fetch_transfers_and_fantasy.py  # Transfermarkt, FPL, classificação
 cd sql
-./ingest.sh                   # captura da Big Balls (data/epl) -> gs://GCS_BUCKET
+./ingest.sh                   # captura da Big Balls (data/epl ou a cópia no bucket) -> gs://GCS_BUCKET_BRONZE
 ./run.sh [0-9]*               # bronze -> silver -> gold, com as regras de qualidade
 cd ..
 scripts/exportar_tabelas_publicas.sh                  # silver e gold -> bucket público
 ```
+
+A captura da Big Balls de 2026-09-08 fica guardada em
+`gs://GCS_BUCKET_BRONZE/captura/bigballs_20260908/` (os CSVs em `epl/` e o
+estado da coleta em `state/`): sem `data/epl` no disco, o `ingest.sh` copia
+de lá, sem baixar nada.
 
 `sql/run.sh` executa cada `.sql` na ordem das pastas, um statement por
 arquivo, trocando `PROJECT` e `BUCKET` pelos valores do `.env`. Aceita pastas
