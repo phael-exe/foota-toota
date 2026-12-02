@@ -24,7 +24,13 @@ acumular antes de virar produção.
 - **Merge sempre com `merge`, nunca squash:** a `main` não ganha commits que a `dev` não tem.
 - **Todo push na `main` publica**, no job `deploy` do `ci.yml`, depois do gate, das imagens e do E2E:
   imagens com a tag do commit (12 caracteres), migration (job `soccer-hub-migrate`), API, web e uma
-  checagem de saúde. Um deploy por vez.
+  checagem de saúde. Um deploy por vez. **Estado atual:** são quatro serviços no Cloud Run
+  (`soccer-hub-web`, `soccer-hub-api`, `soccer-hub-mcp` e `soccer-hub-agents`) e o job
+  `soccer-hub-migrate` (`infra/run.tf`), e a conta do deploy age como as contas dos quatro
+  (`infra/identities.tf`). O `ci.yml` com o job `deploy` e a Workload Identity (`infra/github.tf`
+  e `infra/locals.tf`) são do repositório original da plataforma, não desta cópia dentro do
+  foota-toota: aqui o `.github/workflows/plataforma.yml` da raiz só verifica, e o deploy continua
+  saindo de lá.
 - **Sem chave guardada no GitHub:** o job se autentica por Workload Identity Federation. O token
   OIDC do GitHub vira uma credencial de 1 hora da conta `soccer-hub-deployer`. O provedor só aceita
   este repositório (pelo id numérico) e a `main`.

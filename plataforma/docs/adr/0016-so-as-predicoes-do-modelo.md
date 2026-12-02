@@ -1,6 +1,6 @@
 # ADR 0016: Só as predições do modelo, com a prova de que vieram antes do jogo
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-11-29
 - **Substitui em parte:** ADR 0009 e ADR 0010 (as predições simuladas)
 
@@ -11,8 +11,9 @@ atributos do gold, porque a tabela de predições do bucket estava vazia, e a pr
 venceria a simulada quando existisse.
 
 A tabela agora chega cheia. O `gold/predictions.parquet` é a view `gold.predicoes_publicas` do time
-de dados: um modelo por liga (Brasileirão e Premier League), com uma predição por jogo, renovada todo
-dia pela exportação das 09:00 UTC. Duas colunas novas dizem se a predição é anterior ao jogo:
+de dados: um modelo por liga (Brasileirão e Premier League quando este ADR foi escrito; 9 ligas na
+exportação de 30/11/2026, ver o ADR 0017), com uma predição por jogo, renovada todo dia pela
+exportação das 09:00 UTC. Duas colunas novas dizem se a predição é anterior ao jogo:
 
 - `prevista_antes_do_jogo`: a predição foi feita antes do início;
 - `features_antes_do_jogo`: os atributos param antes do início.

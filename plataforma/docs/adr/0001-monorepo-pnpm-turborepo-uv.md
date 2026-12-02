@@ -41,4 +41,6 @@ repositório precisa de um único jeito de rodar lint, tipos e testes.
   `uv lock` no mesmo commit.
 - O `package.json` dos membros Python é só uma fachada de scripts; as dependências Python moram no
   `pyproject.toml`.
-- Quem clona precisa de Node, pnpm e uv. O devcontainer entrega os três nas versões certas.
+- Quem clona precisa de Node, pnpm e uv. O devcontainer entregava os três nas versões certas no
+  repositório original; esta cópia não o traz, e as versões ficam no `.nvmrc`, no `packageManager`
+  e no `pyproject.toml`.

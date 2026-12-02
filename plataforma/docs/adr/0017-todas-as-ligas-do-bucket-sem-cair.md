@@ -1,6 +1,6 @@
 # ADR 0017: Todas as ligas do bucket, sem um dado ruim derrubar a plataforma
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-11-29
 - **Substitui em parte:** ADR 0009 (o `ligas.toml` como lista de ligas) e ADR 0010 (o recorte por
   liga e a memória de 1 GiB)

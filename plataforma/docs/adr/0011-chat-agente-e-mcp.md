@@ -1,6 +1,6 @@
 # ADR 0011: O chat, com os agentes e o MCP atrás da API
 
-- **Status:** Proposto
+- **Status:** Aceito; substituído em parte por 0015 (a conversa na aba do navegador)
 - **Data:** 2026-11-13
 
 ## Contexto
@@ -32,6 +32,9 @@ num orçamento pequeno de tokens.
 
    Ele não tem roteador nem checkpointer: a conversa vive na aba do navegador e chega a cada pergunta,
    só o texto das últimas 10 mensagens.
+
+   > Substituído em parte pelo ADR 0015: a conversa passou a ser guardada no servidor, por conta.
+   > O agente continua sem estado e recebe só o texto das últimas 10 mensagens.
 
 3. **A ponte MCP → LangChain é nossa**, com o `fastmcp.Client`: cada ferramenta do MCP vira um
    `StructuredTool` com o esquema do servidor, e o erro da ferramenta volta ao modelo como texto.
@@ -79,7 +82,8 @@ As versões, que substituem as que a stack de referência previa (`ag-ui-protoco
 
 - Dois serviços novos no Cloud Run, com instância mínima 0: a primeira pergunta depois de um tempo
   parado acorda três serviços.
-- O web passa a ter um caminho fora do cliente gerado; o `apps/web/CLAUDE.md` registra a exceção.
+- O web passa a ter um caminho fora do cliente gerado; o `chat-runtime-provider.tsx` é o único
+  ponto dele que conhece o AG-UI.
 - O custo por pergunta medido na prova, com o cache quente, ficou perto de US$ 0,0001 no Haiku e de
   US$ 0,002 no Sonnet.
 - A ponte e o tradutor próprios são código nosso a manter quando o LangChain ou o AG-UI mudarem.

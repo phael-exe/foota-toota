@@ -1,7 +1,9 @@
 # ADR 0013: Os guardrails do chat com um classificador e a moderação, não com palavras-chave
 
-- **Status:** Proposto
+- **Status:** Aceito
 - **Data:** 2026-11-28
+- **Estado em produção:** a moderação da OpenAI (a camada 3) está desligada, porque o
+  `infra/locals.tf` tem `com_openai = false`. As regras e o classificador rodam.
 
 ## Contexto
 

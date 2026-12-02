@@ -63,7 +63,8 @@ alguém perceber e que tenha componentes próprios, fiéis ao que foi desenhado.
 
 ## Consequências
 
-- Os agentes têm um lugar só para ler a identidade, e a regra está nos `CLAUDE.md`.
+- Os agentes têm um lugar só para ler a identidade, e a regra está nos `CLAUDE.md` (do repositório
+  original; esta cópia não os traz, e a regra fica no `DESIGN.md` e no lint de aderência).
 - Mudar uma cor é mudar o `DESIGN.md` e rodar `pnpm generate`; esquecer o segundo passo quebra o
   lint e o CI.
 - O pacote entra na imagem do web (`apps/web/Dockerfile`).

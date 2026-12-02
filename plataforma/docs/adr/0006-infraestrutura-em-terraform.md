@@ -15,7 +15,8 @@ exigiria repetir dezenas de comandos na ordem certa.
 - **A infraestrutura é descrita em Terraform, na pasta `infra/`,** com o Terraform e o provider
   `google` em versão exata e o lockfile versionado.
 - **Os recursos existentes foram importados** (blocos `import`), não recriados: o primeiro `plan`
-  precisa dizer "No changes" para provar que o código descreve o que está no ar.
+  precisa dizer "No changes" para provar que o código descreve o que está no ar. (Histórico: os
+  blocos `import` já cumpriram o papel e não estão mais em `infra/`.)
 - **O state fica num bucket próprio** (`smart-soccer-hub-tfstate`), versionado e fechado ao público,
   criado à mão porque precisa existir antes do primeiro state.
 - **Recursos com dados** (VM, disco do Postgres, bucket de backup, segredos) têm `prevent_destroy`, e

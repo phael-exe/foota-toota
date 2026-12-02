@@ -1,6 +1,6 @@
 # ADR 0009: Dados de futebol atrás de uma porta, começando por uma amostra congelada
 
-- **Status:** Proposto; substituído em parte por 0016 (as predições simuladas) e por 0017 (o ligas.toml como lista de ligas)
+- **Status:** Aceito; substituído em parte por 0016 (as predições simuladas) e por 0017 (o ligas.toml como lista de ligas)
 - **Data:** 2026-10-22
 
 ## Contexto

@@ -38,14 +38,18 @@ reference/           o sistema como veio do Claude Design, só para consulta (ve
 
 ## Como usar
 
-- **Componentes:** `import { Button, MatchCard } from "@soccer-hub/design-system"`. Cada um segue a
-  prévia de mesmo nome em `reference/previas/` e o guia em `reference/componentes/`.
+- **Componentes:** `import { Button, MatchCard } from "@soccer-hub/design-system"`. Os que vieram da
+  referência seguem a prévia de mesmo nome em `reference/previas/` e o guia em
+  `reference/componentes/` no visual. **As props são as do pacote** (os tipos exportados por
+  `src/index.ts`): o `reference/` documenta a API do protótipo do Claude Design, que às vezes é
+  outra. Por exemplo, o guia do `StandingsTable` fala em `{p, w, d, l, gd, pts}`, e o pacote usa
+  `played`, `won`, `drawn`, `lost`, `goalDiff` e `points`.
 - **No web:** o `globals.css` importa `@soccer-hub/design-system/tokens.css` e `theme.css` e
   registra `src/` no `@source`. Os utilitários do sistema são `bg-canvas`, `bg-surface`,
   `text-ink-muted`, `border-line`, `bg-accent`, `text-accent-ink`, os estilos de texto
   (`text-display-xl`, `text-title`, `text-body-sm`...) e os raios (`rounded-md`, `rounded-pill`). As
   escalas padrão do Tailwind (`text-sm`, `bg-gray-100`, `shadow-md`) não existem. As regras estão no
-  [`CLAUDE.md`](CLAUDE.md) desta pasta.
+  [`eslint/aderencia.mjs`](eslint/aderencia.mjs), que o `pnpm lint` aplica à biblioteca e ao web.
 - **Mudar um token:** edite o `DESIGN.md`, rode `pnpm generate` e commite os três juntos. O
   `pnpm lint` passa o `DESIGN.md` no linter oficial (`@google/design.md`) e falha se os tokens
   estiverem fora de sincronia.
@@ -56,15 +60,17 @@ reference/           o sistema como veio do Claude Design, só para consulta (ve
 
 ## O que vem depois
 
-A biblioteca tem os 28 componentes que as telas do protótipo usam:
+A biblioteca tem 34 componentes: 29 que vieram da referência e 5 próprios do chat.
 
 - **Fundamentos e ações:** `Button`, `IconButton`, `Icon`, `IconTile`, `Tag`, `StatusChip`,
-  `Avatar` e `Cell`.
+  `Avatar`, `Cell` e `Select`.
 - **Produto:** `Sidebar`, `PageHeader`, `Alert`, `Notice`, `InfoList`, `KpiCard`, `MiniStat` e
   `DataTable`.
 - **Apresentação:** `SectionHeader`, `StatBand`, `InsightCard` e `InsightBars`.
 - **Futebol:** `TeamBadge`, `FormGuide`, `PredictionBar`, `MatchCard`, `StandingsTable`,
   `FactorList`, `HeadToHead` e `GoalTimeline`.
+- **Chat (sem par na referência):** `ChatMessage`, `ChatComposer`, `ToolActivity`, `VideoCard` e
+  `ConversationList`.
 
 Os outros da referência entram quando uma tela precisar deles, cada um com a amostra na vitrine e o
 caso no teste de fidelidade.
