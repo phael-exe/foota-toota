@@ -36,8 +36,12 @@ from pathlib import Path
 API = "https://api.football-data.org/v4"
 FONTE = "football_data_org"
 RAIZ = Path(__file__).resolve().parent.parent
+# Os padrões repetem config/gcp.env; o tests/test_config_gcp.py falha se os
+# dois divergirem
+BUCKET_BRONZE = os.environ.get("GCS_BUCKET_BRONZE") or "foota-toota-505511-raw"
+BUCKET_STREAM = "foota-toota-505511-stream"
 REPLAY_PADRAO = (
-    "gs://foota-toota-505511-raw/bronze/football_data_org/"
+    f"gs://{BUCKET_BRONZE}/bronze/football_data_org/"
     "competition=BSA/matches.jsonl"
 )
 
@@ -312,7 +316,7 @@ def _rodadas(texto: str) -> set[int]:
 
 def main(argv: list[str] | None = None) -> None:
     _carregar_env()
-    bucket = os.environ.get("STREAM_BUCKET", "foota-toota-505511-stream")
+    bucket = os.environ.get("STREAM_BUCKET") or BUCKET_STREAM
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--topico", default="eventos")
     parser.add_argument(

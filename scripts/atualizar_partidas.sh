@@ -23,18 +23,14 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
-if [ -f "$root/.env" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . "$root/.env"
-    set +a
-fi
+# shellcheck source=scripts/ambiente.sh
+. "$root/scripts/ambiente.sh"
 
-: "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
-: "${GCS_BUCKET:?set GCS_BUCKET in .env}"
+: "${GCP_PROJECT_ID:?defina GCP_PROJECT_ID em config/gcp.env}"
+: "${GCS_BUCKET:?defina GCS_BUCKET em config/gcp.env}"
 # O bronze e os backups ficam no bucket privado; o público (GCS_BUCKET) só tem silver, gold e o
 # manifesto, que scripts/exportar_tabelas_publicas.sh grava
-: "${GCS_BUCKET_BRONZE:=$GCS_BUCKET-raw}"
+: "${GCS_BUCKET_BRONZE:?defina GCS_BUCKET_BRONZE em config/gcp.env}"
 export GCS_BUCKET_BRONZE
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 # o Python da coleta: o do projeto (uv) na máquina, o da imagem no Cloud Run Job (PYTHON_BIN)

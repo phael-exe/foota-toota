@@ -65,10 +65,15 @@ def test_run_sh_cria_a_tabela_antes_do_alter_em_qualquer_locale(tmp_path):
     import subprocess
 
     # Uma cópia fora do repositório: o run.sh lê o .env da raiz dele, que
-    # poria o projeto e o bq de verdade por cima dos falsos daqui
+    # poria o projeto e o bq de verdade por cima dos falsos daqui. Vai junto o
+    # scripts/ambiente.sh, que o run.sh carrega
     sql = tmp_path / "sql"
     sql.mkdir()
     shutil.copy2(RAIZ / "sql" / "run.sh", sql / "run.sh")
+    (tmp_path / "scripts").mkdir()
+    shutil.copy2(
+        RAIZ / "scripts" / "ambiente.sh", tmp_path / "scripts" / "ambiente.sh"
+    )
     shutil.copytree(SQL, sql / "10_stream")
     chamadas = tmp_path / "chamadas"
     bq = tmp_path / "bq"
@@ -79,7 +84,7 @@ def test_run_sh_cria_a_tabela_antes_do_alter_em_qualquer_locale(tmp_path):
         "LANG": "en_US.UTF-8",
         "LC_ALL": "",
         "GCP_PROJECT_ID": "p",
-        "GCS_BUCKET": "b",
+        "GCS_BUCKET_BRONZE": "b",
         "BQ_BIN": str(bq),
     }
     saida = subprocess.run(

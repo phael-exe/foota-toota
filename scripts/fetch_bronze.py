@@ -32,8 +32,7 @@ from __future__ import annotations
 import csv
 import io
 import json
-import os
-import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
@@ -42,6 +41,13 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import httpx
+
+
+# As coletas rodam como `python scripts/<coleta>.py`, e os testes as carregam
+# pelo caminho: nos dois casos, o comum.py ao lado precisa estar no sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from comum import carregar_ambiente, enviar_para_o_bronze
 
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -78,22 +84,6 @@ FOOTBALL_DATA_UK_COLUMNS = [
     "B365D",
     "B365A",
 ]
-
-
-def load_env() -> dict[str, str]:
-    env: dict[str, str] = {}
-    env_path = ROOT_DIR / ".env"
-    if env_path.exists():
-        with env_path.open(encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                k, v = line.split("=", 1)
-                env[k.strip()] = v.strip().strip("'\"")
-    for k, v in os.environ.items():
-        env.setdefault(k, v)
-    return env
 
 
 def load_checkpoint() -> dict:
@@ -621,46 +611,8 @@ def fetch_news_rss(client: httpx.Client, state: dict) -> int:
     return len(new_articles)
 
 
-def sync_to_gcs(env: dict[str, str]) -> bool:
-    # O bronze fica no bucket privado (GCS_BUCKET_BRONZE, por padrão
-    # <GCS_BUCKET>-raw); o público, GCS_BUCKET, só recebe silver, gold e o
-    # manifesto
-    publico = env.get("GCS_BUCKET")
-    bucket = env.get("GCS_BUCKET_BRONZE") or (publico and f"{publico}-raw")
-    project = env.get("GCP_PROJECT_ID")
-    gcloud_bin = env.get("GCLOUD_BIN", "gcloud")
-
-    if not bucket or not project:
-        print("[warn] GCS_BUCKET ou GCP_PROJECT_ID não definidos.")
-        return False
-
-    print(f"\n=== Sincronizando data/bronze para gs://{bucket}/bronze/ ===")
-    gcloud_dir = str(Path(gcloud_bin).parent)
-    os_env = os.environ.copy()
-    os_env["PATH"] = f"{gcloud_dir}:{os_env.get('PATH', '')}"
-
-    cmd = [
-        gcloud_bin,
-        "storage",
-        "cp",
-        "-r",
-        str(DATA_DIR),
-        f"gs://{bucket}/",
-        f"--project={project}",
-    ]
-    try:
-        subprocess.run(
-            cmd, env=os_env, capture_output=True, text=True, check=True
-        )
-        print("  ✓ Upload para o Cloud Storage concluído com sucesso!")
-        return True
-    except subprocess.CalledProcessError as e:
-        print(f"  ✗ Erro no upload GCS: {e.stderr}")
-        return False
-
-
 def main() -> None:
-    env = load_env()
+    env = carregar_ambiente()
     state = load_checkpoint()
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -675,7 +627,7 @@ def main() -> None:
         fetch_news_rss(client, state)
 
     save_checkpoint(state)
-    sync_to_gcs(env)
+    enviar_para_o_bronze(env, DATA_DIR)
     print("\n✓ Coleta multi-liga e sincronização concluídas!")
 
 

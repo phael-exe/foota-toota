@@ -10,22 +10,19 @@
 # Com o Airflow no ar (orquestracao/), quem agenda é o DAG coleta_ao_vivo e este agendamento fica
 # pausado; `retomar` é o plano B com a VM parada.
 #
-# A chave do Football-Data.org vem do Secret Manager (scripts/infra_segredos.sh), fora da configuração
+# A chave do Football-Data.org vem do Secret Manager (infra/segredos.sh), fora da configuração
 # visível do job; sem o segredo, do .env como variável literal; sem nenhum dos dois, o job mantém a
 # que já tem (é assim que o CD publica).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
-if [ -f "$root/.env" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . "$root/.env"
-    set +a
-fi
+# shellcheck source=scripts/ambiente.sh
+. "$root/scripts/ambiente.sh"
 
-: "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
-STREAM_BUCKET="${STREAM_BUCKET:-foota-toota-505511-stream}"
+: "${GCP_PROJECT_ID:?defina GCP_PROJECT_ID em config/gcp.env}"
+: "${STREAM_BUCKET:?defina STREAM_BUCKET em config/gcp.env}"
+: "${GCS_BUCKET_BRONZE:?defina GCS_BUCKET_BRONZE em config/gcp.env}"
 STREAM_REGION="${STREAM_REGION:-us-central1}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 JOB="foota-toota-coletor"
@@ -51,8 +48,8 @@ case "${1:-deploy}" in
         ;;
 esac
 
-# shellcheck source=scripts/chaves_do_job.sh
-. "$root/scripts/chaves_do_job.sh"
+# shellcheck source=infra/chaves_do_job.sh
+. "$root/infra/chaves_do_job.sh"
 chave_do_job "$STREAM_REGION" FOOTBALLDATA_API_KEY footballdata-api-key
 
 echo "=== imagem $IMAGEM"
@@ -62,7 +59,7 @@ echo "=== Cloud Run Job $JOB"
 "$GCLOUD" run jobs deploy "$JOB" \
     --image="$IMAGEM" \
     --region="$STREAM_REGION" \
-    --update-env-vars="GCP_PROJECT_ID=$GCP_PROJECT_ID,STREAM_BUCKET=$STREAM_BUCKET$CHAVES_LITERAIS" \
+    --update-env-vars="GCP_PROJECT_ID=$GCP_PROJECT_ID,STREAM_BUCKET=$STREAM_BUCKET,GCS_BUCKET_BRONZE=$GCS_BUCKET_BRONZE$CHAVES_LITERAIS" \
     ${CHAVES_SEGREDOS[@]+"${CHAVES_SEGREDOS[@]}"} \
     --memory=512Mi \
     --cpu=1 \

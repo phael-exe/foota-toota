@@ -10,9 +10,12 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
 
-PIPELINE = "pdm-bia-505511"
+# Os padrões repetem config/gcp.env, que a imagem da API não leva; o
+# tests/test_config_gcp.py falha se os dois divergirem
+PIPELINE = os.environ.get("GCP_PROJECT_ID") or "pdm-bia-505511"
 
-DADOS = "https://storage.googleapis.com/foota-toota-505511"
+DADOS = "https://storage.googleapis.com/"
+DADOS += os.environ.get("GCS_BUCKET") or "foota-toota-505511"
 # O de-para de clubes da silver (silver.team_map), exportado com as tabelas
 # públicas: o id de um clube em cada fonte -> o id da silver
 DE_PARA_CLUBES = "silver/team_map.parquet"

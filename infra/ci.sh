@@ -3,24 +3,21 @@
 #   - a conta github-deployer, só com os papéis de publicar (Cloud Build, Artifact Registry,
 #     Cloud Run, Cloud Scheduler) e de agir como as contas que os serviços usam;
 #   - o pool de Workload Identity Federation "github", que aceita o token OIDC do GitHub Actions
-#     só deste repositório: nenhuma chave de conta de serviço sai do GCP;
+#     só deste repositório, pelo id dele (que não muda se o repositório for renomeado ou
+#     transferido): nenhuma chave de conta de serviço sai do GCP;
 #   - com o gh logado, as variáveis do repositório que o workflow lê.
-# Nenhum segredo no GitHub: a chave do Football-Data.org fica só nos Jobs do Cloud Run, e o deploy
-# do CD a mantém (batch/deploy_job.sh, streaming/deploy_coletor.sh).
+# Nenhum segredo no GitHub: as chaves das APIs ficam no Secret Manager (infra/segredos.sh), e os
+# Jobs do Cloud Run as leem de lá (infra/chaves_do_job.sh).
 #
-#   scripts/infra_ci.sh
+#   infra/ci.sh
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-if [ -f "$root/.env" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . "$root/.env"
-    set +a
-fi
+# shellcheck source=scripts/ambiente.sh
+. "$root/scripts/ambiente.sh"
 
-: "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
-: "${GCS_BUCKET:?set GCS_BUCKET in .env}"
+: "${GCP_PROJECT_ID:?defina GCP_PROJECT_ID em config/gcp.env}"
+: "${GCS_BUCKET:?defina GCS_BUCKET em config/gcp.env}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 REPO="${GITHUB_REPO:-$(git -C "$root" remote get-url origin | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')}"
 SA_NOME=github-deployer
@@ -54,21 +51,31 @@ for conta in "$numero-compute@developer.gserviceaccount.com" \
         --member="serviceAccount:$SA" --role=roles/iam.serviceAccountUser "$project" >/dev/null
 done
 
-echo "=== Workload Identity Federation: só $REPO"
+# Pelo id numérico do repositório, não pelo nome: o nome muda quando o repositório é renomeado (foi
+# o que derrubou o CD na troca de foota-toota para smart-soccer-hub), e um repositório recriado com
+# o mesmo nome não passa. Rodar de novo atualiza o provedor que já existe.
+REPO_ID="${GITHUB_REPO_ID:-$(gh api "repos/$REPO" --jq .id)}"
+echo "=== Workload Identity Federation: só $REPO (id $REPO_ID)"
 if ! "$GCLOUD" iam workload-identity-pools describe "$POOL" --location=global "$project" \
     >/dev/null 2>&1; then
     "$GCLOUD" iam workload-identity-pools create "$POOL" --location=global \
         --display-name="GitHub Actions" "$project"
 fi
-if ! "$GCLOUD" iam workload-identity-pools providers describe "$PROVEDOR" \
+mapeamento="google.subject=assertion.sub,attribute.repository=assertion.repository"
+mapeamento="$mapeamento,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref"
+condicao="assertion.repository_id == '$REPO_ID'"
+if "$GCLOUD" iam workload-identity-pools providers describe "$PROVEDOR" \
     --workload-identity-pool="$POOL" --location=global "$project" >/dev/null 2>&1; then
+    "$GCLOUD" iam workload-identity-pools providers update-oidc "$PROVEDOR" \
+        --workload-identity-pool="$POOL" --location=global "$project" \
+        --attribute-mapping="$mapeamento" --attribute-condition="$condicao" >/dev/null
+else
     "$GCLOUD" iam workload-identity-pools providers create-oidc "$PROVEDOR" \
         --workload-identity-pool="$POOL" --location=global "$project" \
         --issuer-uri="https://token.actions.githubusercontent.com" \
-        --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
-        --attribute-condition="assertion.repository == '$REPO'"
+        --attribute-mapping="$mapeamento" --attribute-condition="$condicao"
 fi
-membro="principalSet://iam.googleapis.com/projects/$numero/locations/global/workloadIdentityPools/$POOL/attribute.repository/$REPO"
+membro="principalSet://iam.googleapis.com/projects/$numero/locations/global/workloadIdentityPools/$POOL/attribute.repository_id/$REPO_ID"
 "$GCLOUD" iam service-accounts add-iam-policy-binding "$SA" \
     --member="$membro" --role=roles/iam.workloadIdentityUser "$project" >/dev/null
 provedor="projects/$numero/locations/global/workloadIdentityPools/$POOL/providers/$PROVEDOR"

@@ -13,23 +13,19 @@
 # parada: roda o mesmo job no mesmo horário, sem a conferência nem o aviso. Com o Airflow no ar,
 # pause-o, senão o job roda duas vezes.
 #
-# A chave do Football-Data.org vem do Secret Manager (scripts/infra_segredos.sh); sem o segredo, do
+# A chave do Football-Data.org vem do Secret Manager (infra/segredos.sh); sem o segredo, do
 # .env como variável literal; sem nenhum dos dois, o job mantém a que já tem (é assim que o CD
-# publica). O bronze vai para o bucket privado GCS_BUCKET_BRONZE (por padrão <GCS_BUCKET>-raw).
+# publica). O bronze vai para o bucket privado GCS_BUCKET_BRONZE (config/gcp.env).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
-if [ -f "$root/.env" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . "$root/.env"
-    set +a
-fi
+# shellcheck source=scripts/ambiente.sh
+. "$root/scripts/ambiente.sh"
 
-: "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
-: "${GCS_BUCKET:?set GCS_BUCKET in .env}"
-: "${GCS_BUCKET_BRONZE:=$GCS_BUCKET-raw}"
+: "${GCP_PROJECT_ID:?defina GCP_PROJECT_ID em config/gcp.env}"
+: "${GCS_BUCKET:?defina GCS_BUCKET em config/gcp.env}"
+: "${GCS_BUCKET_BRONZE:?defina GCS_BUCKET_BRONZE em config/gcp.env}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 # GCP_REGION do .env é a localização do BigQuery (US), não uma região do Cloud Run
 REGIAO=us-central1
@@ -60,8 +56,8 @@ case "${1:-deploy}" in
         ;;
 esac
 
-# shellcheck source=scripts/chaves_do_job.sh
-. "$root/scripts/chaves_do_job.sh"
+# shellcheck source=infra/chaves_do_job.sh
+. "$root/infra/chaves_do_job.sh"
 chave_do_job "$REGIAO" FOOTBALLDATA_API_KEY footballdata-api-key
 if [ -n "$(git -C "$root" status --porcelain -- scripts sql batch)" ]; then
     echo "aviso: scripts/, sql/ ou batch/ com mudanças fora de commit; a imagem leva o que está no disco" >&2

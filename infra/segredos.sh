@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # As chaves de API dos jobs no Secret Manager, fora da configuração visível dos Cloud Run Jobs. Os
-# deploy_*.sh (via scripts/chaves_do_job.sh) passam a usar o segredo assim que ele tem uma versão.
+# deploy_*.sh (via infra/chaves_do_job.sh) passam a usar o segredo assim que ele tem uma versão.
 #
-#   scripts/infra_segredos.sh                        # cria os segredos e dá acesso à conta dos jobs
-#   scripts/infra_segredos.sh valor footballdata-api-key   # grava uma versão nova, lida sem eco
+#   infra/segredos.sh                        # cria os segredos e dá acesso à conta dos jobs
+#   infra/segredos.sh valor footballdata-api-key   # grava uma versão nova, lida sem eco
 #
 # Criar o segredo e gravar a versão pede roles/editor; a permissão de leitura (secretAccessor) para
 # a conta dos jobs pede quem administra o IAM do projeto. O valor nunca passa pela linha de comando
@@ -14,14 +14,10 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
-if [ -f "$root/.env" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . "$root/.env"
-    set +a
-fi
+# shellcheck source=scripts/ambiente.sh
+. "$root/scripts/ambiente.sh"
 
-: "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
+: "${GCP_PROJECT_ID:?defina GCP_PROJECT_ID em config/gcp.env}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 project="--project=$GCP_PROJECT_ID"
 # FOOTBALLDATA_API_KEY (batch, stats, coletor) e BIGBALLSDATA_API_KEY (stats)

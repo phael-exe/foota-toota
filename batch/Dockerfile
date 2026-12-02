@@ -1,6 +1,6 @@
 # A atualização diária do batch (scripts/atualizar_partidas.sh) como Cloud Run Job: o gcloud e o bq
 # vêm da imagem oficial do Cloud SDK. O contexto do build é montado por batch/deploy_job.sh só com
-# o que o job roda (scripts/, sql/ e este arquivo).
+# o que o job roda (scripts/, sql/, config/ e este arquivo).
 FROM gcr.io/google.com/cloudsdktool/google-cloud-cli:slim
 
 WORKDIR /app
@@ -16,5 +16,6 @@ RUN apt-get update \
 
 COPY scripts/ scripts/
 COPY sql/ sql/
+COPY config/ config/
 
 ENTRYPOINT ["bash", "scripts/atualizar_partidas.sh"]

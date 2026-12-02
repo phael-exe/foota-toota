@@ -15,5 +15,6 @@ RUN apt-get update \
 
 COPY scripts/ scripts/
 COPY sql/ sql/
+COPY config/ config/
 
 ENTRYPOINT ["bash", "scripts/atualizar_estatisticas.sh"]

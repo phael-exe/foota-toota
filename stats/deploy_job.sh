@@ -12,17 +12,13 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
-if [ -f "$root/.env" ]; then
-    set -a
-    # shellcheck disable=SC1091
-    . "$root/.env"
-    set +a
-fi
+# shellcheck source=scripts/ambiente.sh
+. "$root/scripts/ambiente.sh"
 
-: "${GCP_PROJECT_ID:?set GCP_PROJECT_ID in .env}"
-: "${GCS_BUCKET:?set GCS_BUCKET in .env}"
+: "${GCP_PROJECT_ID:?defina GCP_PROJECT_ID em config/gcp.env}"
+: "${GCS_BUCKET:?defina GCS_BUCKET em config/gcp.env}"
 # O bronze vai para o bucket privado; o público só tem silver, gold e o manifesto
-: "${GCS_BUCKET_BRONZE:=$GCS_BUCKET-raw}"
+: "${GCS_BUCKET_BRONZE:?defina GCS_BUCKET_BRONZE em config/gcp.env}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 REGIAO=us-central1
 JOB=foota-toota-stats-job
@@ -52,10 +48,10 @@ case "${1:-deploy}" in
         ;;
 esac
 
-# As chaves vêm do Secret Manager (scripts/infra_segredos.sh); sem o segredo, do .env como variável
+# As chaves vêm do Secret Manager (infra/segredos.sh); sem o segredo, do .env como variável
 # literal; sem nenhum dos dois, o job mantém as que já tem (é assim que o CD publica)
-# shellcheck source=scripts/chaves_do_job.sh
-. "$root/scripts/chaves_do_job.sh"
+# shellcheck source=infra/chaves_do_job.sh
+. "$root/infra/chaves_do_job.sh"
 chave_do_job "$REGIAO" FOOTBALLDATA_API_KEY footballdata-api-key
 chave_do_job "$REGIAO" BIGBALLSDATA_API_KEY bigballsdata-api-key
 
