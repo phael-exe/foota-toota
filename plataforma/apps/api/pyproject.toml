@@ -15,7 +15,7 @@ dependencies = [
     "pyarrow==25.0.1",
     "pydantic==2.14.1",
     "soccer-hub-domain",
-    "sqlalchemy[asyncio]==2.1.4",
+    "sqlalchemy[asyncio]==2.1.9",
     "soccer-hub-logs",
     "structlog==26.1.0",
     "uvicorn[standard]==0.54.0",
