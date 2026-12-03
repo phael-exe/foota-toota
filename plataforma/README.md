@@ -9,8 +9,9 @@ entregam.
 
 > Esta pasta é uma cópia da plataforma trazida do repositório próprio dela para dentro do
 > foota-toota. O CI dela aqui é o [`.github/workflows/plataforma.yml`](../.github/workflows/plataforma.yml)
-> da raiz, que só verifica (lint, tipos, testes, cliente gerado e Terraform). O deploy no Cloud Run
-> continua saindo do repositório original: a Workload Identity do `infra/github.tf` só aceita ele.
+> da raiz: verifica (lint, tipos, testes, cliente gerado e Terraform) e, num push para a `main`,
+> publica no Cloud Run pelo provedor `foota-toota` da Workload Identity (`infra/github.tf`). O
+> repositório original ainda tem o próprio provedor; com os dois ligados, vale o último deploy.
 > O devcontainer, o template de PR e os `CLAUDE.md` de lá não vieram para cá.
 
 ## Stack
