@@ -57,6 +57,20 @@ O job diário de estatísticas (`foota-toota-stats-job`, às **07:00 UTC**) tamb
 
 ---
 
+## 1a. Placar ao vivo (a cada 5 min)
+
+Entre uma exportação e outra, o DAG `coleta_ao_vivo` grava a cada 5 minutos `ao_vivo/partidas.json` no mesmo bucket (`Cache-Control: no-cache`), sem mexer no manifesto:
+
+```json
+{"gerado_em": "2026-12-03T02:20:00+00:00",
+ "partidas": [{"match_id": "fduk_E0_...", "league_id": "epl", "status": "in_play",
+               "score_home": 1, "score_away": 0, "atualizado_em": "2026-12-03T02:16:15+00:00"}]}
+```
+
+- Vem da view `gold.partidas_ao_vivo`: os jogos que o streaming viu nos últimos 2 dias e em que ele está à frente da exportação, já no `match_id` de `silver/matches`.
+- `status` no vocabulário da silver, mais `in_play` (jogo em andamento, com o placar parcial).
+- A plataforma relê o arquivo a cada minuto e põe as linhas por cima de `silver/matches` da versão carregada; um arquivo ausente ou ilegível só mantém o que está na tela.
+
 ## 2. Por que classificação ou jogos podem parecer desatualizados
 
 Ao conferir os dados no bucket e na plataforma, estes são os pontos para checar no backend/front:

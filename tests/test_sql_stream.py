@@ -276,3 +276,20 @@ def test_manifesto_so_das_predicoes_mantem_os_outros_arquivos(tmp_path):
         "gold/predictions.parquet": 7,
     }
     assert novo["version"] > anterior["version"]
+
+
+def test_ao_vivo_sai_no_id_da_silver_e_o_batch_recria_a_view():
+    nomes = sorted(p.name for p in SQL.glob("*.sql"))
+    ao_vivo = nomes.index("13_create_view_partidas_ao_vivo.sql")
+    assert nomes.index("07_create_view_partidas_atual.sql") < ao_vivo
+    assert nomes.index("08_create_view_partidas_ids.sql") < ao_vivo
+    texto = (SQL / "13_create_view_partidas_ao_vivo.sql").read_text()
+    # o id que a plataforma cruza é o da silver, e só o que o stream ganhou
+    assert "gold.partidas_ids`" in texto
+    assert "i.match_id" in texto
+    assert "origem = 'stream'" in texto
+    # um jogo por linha
+    assert "PARTITION BY i.match_id" in texto
+    batch = (RAIZ / "scripts" / "atualizar_partidas.sh").read_text()
+    ids = batch.index("10_stream/08_create_view_partidas_ids.sql")
+    assert ids < batch.index("10_stream/13_create_view_partidas_ao_vivo.sql")
