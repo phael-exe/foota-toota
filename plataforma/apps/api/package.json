@@ -13,7 +13,7 @@
     "openapi": "uv run --locked --package soccer-hub-api python scripts/export_openapi.py"
   },
   "devDependencies": {
-    "dotenv-cli": "11.0.0",
+    "dotenv-cli": "11.1.0",
     "pyright": "1.1.414"
   }
 }

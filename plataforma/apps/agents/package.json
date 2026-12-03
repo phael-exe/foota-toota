@@ -12,7 +12,7 @@
     "eval:filtro": "dotenv --no-expand -e ../../.env -e ../../env/${APP_ENV:-local}.env -- uv run --locked --package soccer-hub-agents python evals/filtro.py"
   },
   "devDependencies": {
-    "dotenv-cli": "11.0.0",
+    "dotenv-cli": "11.1.0",
     "pyright": "1.1.414"
   }
 }

@@ -21,8 +21,8 @@
     "test:e2e:install": "playwright install --with-deps chromium"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0",
-    "prettier": "3.9.10",
-    "turbo": "2.11.8"
+    "@playwright/test": "1.65.1",
+    "prettier": "3.10.1",
+    "turbo": "2.11.13"
   }
 }
