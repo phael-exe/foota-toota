@@ -8,7 +8,7 @@ from fastmcp.exceptions import ToolError
 from soccer_hub_api.main import create_app as create_api
 from soccer_hub_api.settings import Settings as ApiSettings
 from soccer_hub_mcp.api import ClienteDaApi
-from soccer_hub_mcp.servidor import criar_servidor, enxuto
+from soccer_hub_mcp.servidor import criar_servidor, enxuto, resumo_do_time
 
 from .conftest import AMOSTRA, SEM_BANCO
 
@@ -173,6 +173,19 @@ async def test_sem_time_ou_sem_placar_nao_ha_resumo(mcp: Client) -> None:
     assert "resumo" not in sem_time
     proximos = await chamar(mcp, "jogos", {"time_id": "arsenal", "status": "agendada"})
     assert "resumo" not in proximos
+
+
+def test_o_jogo_ao_vivo_nao_entra_no_resumo() -> None:
+    def jogo(status: str, mandante: int, visitante: int) -> dict:
+        return {
+            "status": status,
+            "mandante": {"id": "a"},
+            "placar": {"mandante": mandante, "visitante": visitante},
+        }
+
+    resumo = resumo_do_time("a", [jogo("encerrada", 2, 0), jogo("ao_vivo", 0, 1)])
+    assert resumo is not None
+    assert (resumo["jogos"], resumo["vitorias"], resumo["derrotas"]) == (1, 1, 0)
 
 
 async def test_buscar_video_mede_a_busca_sem_os_espacos(mcp: Client) -> None:

@@ -274,7 +274,10 @@ function Placar({
     >
       {lado(p.mandante)}
       <div className="flex flex-col items-center gap-2">
-        <StatusChip tone={p.status === "encerrada" ? "neutral" : "outline"}>
+        <StatusChip
+          tone={p.status === "encerrada" ? "neutral" : p.status === "ao_vivo" ? "solid" : "outline"}
+          dot={p.status === "ao_vivo"}
+        >
           {rotuloStatus(p)}
         </StatusChip>
         <span

@@ -11,7 +11,7 @@ normalização.
 import json
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http.client import HTTPException
 from pathlib import Path
 from typing import Any
@@ -44,6 +44,10 @@ FATORES_SEM_MANIFESTO = ("gold/match_features_brasileirao", "gold/match_features
 OBRIGATORIAS = frozenset({JOGOS, TIMES})
 # O texto completo da notícia: a plataforma mostra o título e o resumo, com o link.
 COLUNAS_PESADAS = frozenset({"content_body"})
+# O placar ao vivo, ao lado do manifesto: o time de dados regrava a cada ~5 minutos os jogos que o
+# stream viu nos últimos 2 dias, com o `match_id` e o status do silver/matches (ADR 0020).
+AO_VIVO = "ao_vivo/partidas.json"
+STATUS_AO_VIVO = frozenset({"scheduled", "in_play", "finished", "postponed", "cancelled"})
 
 
 @dataclass(frozen=True)
@@ -102,6 +106,58 @@ def ler(raiz: str, recorte: Recorte | None = None) -> DadosCrus:
         tabelas={nome: linhas or [] for nome, linhas in tabelas.items()},
         ausentes=ausentes,
     )
+
+
+def ler_ao_vivo(raiz: str) -> list[Linha]:
+    """As partidas do arquivo ao vivo. O arquivo que falta ou fora do formato levanta o erro."""
+    conteudo = json.loads(_ler_bytes(resolver(raiz), AO_VIVO))
+    partidas = conteudo.get("partidas") if isinstance(conteudo, dict) else None
+    if not isinstance(partidas, list):
+        raise ValueError(f"{AO_VIVO} sem a lista de partidas")
+    return partidas
+
+
+def sobrepor_ao_vivo(crus: DadosCrus, partidas: list[Linha]) -> tuple[DadosCrus, int]:
+    """O silver/matches com o status e o placar do arquivo ao vivo, pelo `match_id`; e quantas
+    partidas do arquivo entraram. A linha fora do formato e o jogo fora do recorte ficam de fora."""
+    por_id: dict[str, Linha] = {}
+    for p in partidas:
+        if (
+            isinstance(p, dict)
+            and isinstance(p.get("match_id"), str)
+            and p.get("status") in STATUS_AO_VIVO
+            and all(_gols(p.get(lado)) for lado in ("score_home", "score_away"))
+        ):
+            por_id[p["match_id"]] = p
+    jogos: list[Linha] = []
+    for jogo in crus.tabelas[JOGOS]:
+        vivo = por_id.get(jogo["match_id"])
+        if vivo is None:
+            jogos.append(jogo)
+            continue
+        casa, fora = vivo.get("score_home"), vivo.get("score_away")
+        jogos.append(
+            {
+                **jogo,
+                "status": vivo["status"],
+                "score_home": casa,
+                "score_away": fora,
+                "outcome": _resultado(casa, fora) if vivo["status"] == "finished" else None,
+            }
+        )
+    aplicadas = sum(j["match_id"] in por_id for j in crus.tabelas[JOGOS])
+    return replace(crus, tabelas={**crus.tabelas, JOGOS: jogos}), aplicadas
+
+
+def _gols(valor: object) -> bool:
+    return valor is None or (isinstance(valor, int) and not isinstance(valor, bool) and valor >= 0)
+
+
+def _resultado(casa: int | None, fora: int | None) -> str | None:
+    """O `outcome` do silver: "home", "draw" ou "away"."""
+    if casa is None or fora is None:
+        return None
+    return "home" if casa > fora else "away" if casa < fora else "draw"
 
 
 def tabelas_de_fatores(manifesto: dict[str, Any]) -> tuple[str, ...]:

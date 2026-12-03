@@ -60,6 +60,13 @@ def test_agendada_com_horario_passado_vira_a_confirmar() -> None:
     assert status("postponed", datetime(2026, 10, 1, tzinfo=UTC), agora) == "adiada"
 
 
+def test_em_andamento_e_ao_vivo_ate_a_duracao_maxima() -> None:
+    agora = datetime(2026, 10, 19, 12, 0, tzinfo=UTC)
+    assert status("in_play", datetime(2026, 10, 19, 11, 0, tzinfo=UTC), agora) == "ao_vivo"
+    # O ao vivo que o arquivo esqueceu não fica "ao vivo" para sempre.
+    assert status("in_play", datetime(2026, 10, 19, 8, 0, tzinfo=UTC), agora) == "a_confirmar"
+
+
 @pytest.mark.parametrize(
     ("apelido", "lado"),
     [("Wolves", "mandante"), ("Brighton", "visitante"), ("Newcastle", None)],

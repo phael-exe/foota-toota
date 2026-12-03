@@ -49,7 +49,8 @@ def enxuto(valor: Any) -> Any:
 
 
 def resumo_do_time(time_id: str, jogos: list[dict[str, Any]]) -> dict[str, int] | None:
-    """A campanha do time nos jogos com placar: o modelo erra somas feitas de cabeça."""
+    """A campanha do time nos jogos encerrados (o ao vivo tem placar parcial): o modelo erra somas
+    feitas de cabeça."""
     resumo = {
         "jogos": 0,
         "vitorias": 0,
@@ -60,7 +61,7 @@ def resumo_do_time(time_id: str, jogos: list[dict[str, Any]]) -> dict[str, int] 
     }
     for jogo in jogos:
         placar = jogo.get("placar")
-        if not placar:
+        if not placar or jogo.get("status") != "encerrada":
             continue
         casa = jogo["mandante"]["id"] == time_id
         pro, contra = (
@@ -129,8 +130,12 @@ def criar_servidor(api: ClienteDaApi) -> FastMCP:
         time_id: Annotated[str | None, Field(description="Filtra pelos jogos de um time")] = None,
         data: Annotated[date | None, Field(description="Um dia (horário de Brasília)")] = None,
         status: Annotated[
-            Literal["agendada", "a_confirmar", "encerrada", "adiada", "cancelada"] | None,
-            Field(description="encerrada para resultados, agendada para os próximos"),
+            Literal["agendada", "a_confirmar", "ao_vivo", "encerrada", "adiada", "cancelada"]
+            | None,
+            Field(
+                description="encerrada para resultados, agendada para os próximos, ao_vivo para "
+                "os em andamento (placar parcial)"
+            ),
         ] = None,
         recentes: Annotated[bool, Field(description="Do mais recente ao mais antigo")] = False,
         limite: Annotated[int, Field(ge=1, le=MAX_JOGOS)] = 10,
