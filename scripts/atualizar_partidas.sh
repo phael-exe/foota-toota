@@ -145,7 +145,8 @@ cd "$root/sql"
     10_stream/09a_create_table_predicoes_lote.sql \
     10_stream/10_create_view_predicoes.sql \
     10_stream/11_create_view_predicoes_avaliadas.sql \
-    10_stream/12_create_view_predicoes_publicas.sql \n    10_stream/13_create_view_partidas_ao_vivo.sql
+    10_stream/12_create_view_predicoes_publicas.sql \
+    10_stream/13_create_view_partidas_ao_vivo.sql
 
 echo "=== exportação pública"
 "$root/scripts/exportar_tabelas_publicas.sh"
