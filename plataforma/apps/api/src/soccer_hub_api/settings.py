@@ -79,6 +79,8 @@ class Settings(BaseModel):
     FUTEBOL_NOTICIAS_POR_IDIOMA: int = Field(default=150, ge=1, le=2000)
     # De quanto em quanto tempo a API confere se o bucket tem exportação nova (0 desliga).
     FUTEBOL_RECARGA_MINUTOS: int = Field(default=30, ge=0, le=1440)
+    # De quanto em quanto tempo a API confere o placar ao vivo do bucket (0 desliga; ADR 0020).
+    FUTEBOL_AO_VIVO_SEGUNDOS: int = Field(default=60, ge=0, le=3600)
 
     # O chat (ADR 0011). A origem do serviço de agentes; vazia, o chat responde indisponível.
     CHAT_AGENTES_URL: HttpUrl | None = None

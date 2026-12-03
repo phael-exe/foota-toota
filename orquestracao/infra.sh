@@ -18,6 +18,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 
 : "${GCP_PROJECT_ID:?defina GCP_PROJECT_ID em config/gcp.env}"
 : "${STREAM_BUCKET:?defina STREAM_BUCKET em config/gcp.env}"
+: "${GCS_BUCKET:?defina GCS_BUCKET em config/gcp.env}"
 GCLOUD="${GCLOUD_BIN:-gcloud}"
 REGIAO=us-central1
 SA_NOME=airflow-orquestrador
@@ -50,6 +51,8 @@ done
     --member="serviceAccount:$SA" --role=roles/run.invoker "$project" >/dev/null
 "$GCLOUD" storage buckets add-iam-policy-binding "gs://$STREAM_BUCKET" \
     --member="serviceAccount:$SA" --role=roles/storage.objectViewer "$project" >/dev/null
+# o coleta_ao_vivo regrava ao_vivo/partidas.json no bucket público a cada 5 minutos
+"$GCLOUD" storage buckets add-iam-policy-binding "gs://$GCS_BUCKET"     --member="serviceAccount:$SA" --role=roles/storage.objectUser "$project" >/dev/null
 
 echo "=== firewall: SSH só pelo IAP para a tag airflow"
 if ! "$GCLOUD" compute firewall-rules describe foota-toota-iap-ssh "$project" >/dev/null 2>&1; then

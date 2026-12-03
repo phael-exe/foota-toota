@@ -126,3 +126,17 @@ it("avisa da falha quando a API está fora do ar", async () => {
   abrir();
   expect(await screen.findByText("Não deu para carregar o jogo")).toBeInTheDocument();
 });
+
+it("mostra o jogo ao vivo com o placar parcial", async () => {
+  respostas({
+    [JOGO]: {
+      ...DETALHE,
+      partida: { ...PARTIDA, status: "ao_vivo", placar: { mandante: 1, visitante: 0 } },
+    },
+  });
+  abrir();
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Arsenal 1 – 0 Leeds United" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Ao vivo")).toBeInTheDocument();
+});

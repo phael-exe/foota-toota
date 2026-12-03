@@ -52,7 +52,7 @@ from soccer_hub_domain.futebol import (
 )
 
 LIGAS_TOML = Path(__file__).with_name("ligas.toml")
-# Depois disso, um jogo "agendado" sem resultado na fonte aparece como "a confirmar".
+# Depois disso, um jogo "agendado" ou "ao vivo" sem resultado na fonte aparece como "a confirmar".
 DURACAO_MAXIMA = timedelta(hours=3)
 DOIS_TEMPOS = 2
 # O que um dado fora do formato levanta: campo ausente, tipo errado, valor recusado pelo domínio
@@ -61,6 +61,7 @@ ERROS_DE_DADO = (KeyError, TypeError, ValueError, AttributeError, IndexError)
 
 STATUS: dict[str, StatusPartida] = {
     "scheduled": "agendada",
+    "in_play": "ao_vivo",
     "finished": "encerrada",
     "postponed": "adiada",
     "cancelled": "cancelada",
@@ -307,7 +308,8 @@ def intervalo(linescore_mandante: str | None, linescore_visitante: str | None) -
 
 def status(bruto: str, inicio: datetime, agora: datetime) -> StatusPartida:
     normalizado = STATUS.get(bruto, "agendada")
-    if normalizado == "agendada" and inicio + DURACAO_MAXIMA < agora:
+    # O ao vivo que a fonte esqueceu (o arquivo ao vivo parou) não fica "ao vivo" para sempre.
+    if normalizado in {"agendada", "ao_vivo"} and inicio + DURACAO_MAXIMA < agora:
         return "a_confirmar"
     return normalizado
 
@@ -417,9 +419,12 @@ def _partida(
     inicio = _utc(linha["kickoff_utc"])
     situacao = status(linha["status"], inicio, agora)
     gols_mandante, gols_visitante = linha["score_home"], linha["score_away"]
+    # O ao vivo traz o placar parcial: quem conta resultados olha o status, não o placar.
     placar = (
         Placar(mandante=gols_mandante, visitante=gols_visitante)
-        if situacao == "encerrada" and gols_mandante is not None and gols_visitante is not None
+        if situacao in {"encerrada", "ao_vivo"}
+        and gols_mandante is not None
+        and gols_visitante is not None
         else None
     )
     return Partida(
@@ -432,7 +437,11 @@ def _partida(
         mandante=resumo[linha["home_team_id"]],
         visitante=resumo[linha["away_team_id"]],
         placar=placar,
-        intervalo=intervalo(linha["linescore_home"], linha["linescore_away"]) if placar else None,
+        intervalo=(
+            intervalo(linha["linescore_home"], linha["linescore_away"])
+            if situacao == "encerrada" and placar
+            else None
+        ),
         publico=linha["attendance"],
         predicao=predicao,
     )

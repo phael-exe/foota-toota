@@ -18,7 +18,7 @@ from soccer_hub_api.db import create_engine
 from soccer_hub_api.futebol import rotas as futebol
 from soccer_hub_api.futebol.carga import CargaDoFutebol
 from soccer_hub_api.futebol.fonte import Recorte
-from soccer_hub_api.futebol.memoria import RepositorioMemoria, montar
+from soccer_hub_api.futebol.memoria import RepositorioMemoria, aplicar_ao_vivo, montar
 from soccer_hub_api.logger import configure_logging
 from soccer_hub_api.paths import API_PREFIX
 from soccer_hub_api.settings import Settings, parse_settings
@@ -130,7 +130,9 @@ async def _carga_do_futebol(settings: Settings) -> CargaDoFutebol:
         reserva = True
     versao = await repositorio.versao()
     # A amostra é uma foto fixa: só o bucket recarrega (e a reserva, para voltar a ele).
-    minutos = 0 if versao.amostra and not reserva else settings.FUTEBOL_RECARGA_MINUTOS
+    fixa = versao.amostra and not reserva
+    minutos = 0 if fixa else settings.FUTEBOL_RECARGA_MINUTOS
+    segundos = 0 if fixa else settings.FUTEBOL_AO_VIVO_SEGUNDOS
     return CargaDoFutebol(
         fonte,
         lambda: montar(fonte, recorte),
@@ -138,4 +140,6 @@ async def _carga_do_futebol(settings: Settings) -> CargaDoFutebol:
         versao.versao,
         timedelta(minutes=minutos) if minutos else None,
         reserva=reserva,
+        ao_vivo=timedelta(seconds=segundos) if segundos else None,
+        sobrepor=aplicar_ao_vivo,
     )

@@ -96,7 +96,8 @@ async def test_filtros_dos_jogos(api: AsyncClient) -> None:
     assert len(corpo) == 3 and all(j["status"] == "encerrada" for j in corpo)
     assert corpo[0]["inicio"] > corpo[-1]["inicio"]
     assert (await api.get("/api/futebol/jogos", params={"limite": 0})).status_code == 422
-    assert (await api.get("/api/futebol/jogos", params={"status": "ao_vivo"})).status_code == 422
+    assert (await api.get("/api/futebol/jogos", params={"status": "in_play"})).status_code == 422
+    assert (await api.get("/api/futebol/jogos", params={"status": "ao_vivo"})).status_code == 200
 
 
 async def test_jogo_pela_chave(api: AsyncClient) -> None:

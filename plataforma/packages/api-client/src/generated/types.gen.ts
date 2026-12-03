@@ -596,7 +596,7 @@ export type Partida = {
   /**
    * Status
    */
-  status: "agendada" | "a_confirmar" | "encerrada" | "adiada" | "cancelada";
+  status: "agendada" | "a_confirmar" | "ao_vivo" | "encerrada" | "adiada" | "cancelada";
   mandante: TimeResumo;
   visitante: TimeResumo;
   placar: Placar | null;
@@ -1341,7 +1341,7 @@ export type ListMatchesData = {
     /**
      * Status
      */
-    status?: "agendada" | "a_confirmar" | "encerrada" | "adiada" | "cancelada" | null;
+    status?: "agendada" | "a_confirmar" | "ao_vivo" | "encerrada" | "adiada" | "cancelada" | null;
     /**
      * Data
      */
@@ -1417,7 +1417,7 @@ export type ListMatchCardsData = {
     /**
      * Status
      */
-    status?: "agendada" | "a_confirmar" | "encerrada" | "adiada" | "cancelada" | null;
+    status?: "agendada" | "a_confirmar" | "ao_vivo" | "encerrada" | "adiada" | "cancelada" | null;
     /**
      * Data
      */

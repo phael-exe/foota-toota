@@ -8,7 +8,7 @@ from functools import cache
 
 import structlog
 
-from soccer_hub_api.futebol.fonte import DadosCrus, Recorte, ler
+from soccer_hub_api.futebol.fonte import DadosCrus, Linha, Recorte, ler, sobrepor_ao_vivo
 from soccer_hub_api.futebol.normalizar import (
     DadosFutebol,
     instante,
@@ -16,7 +16,7 @@ from soccer_hub_api.futebol.normalizar import (
     resumo_do_time,
     zona_da_posicao,
 )
-from soccer_hub_api.futebol.repositorio import FiltroPartidas
+from soccer_hub_api.futebol.repositorio import FiltroPartidas, RepositorioFutebol
 from soccer_hub_domain.futebol import (
     CartaoPartida,
     Classificacao,
@@ -43,9 +43,22 @@ PROXIMAS = 5
 
 
 class RepositorioMemoria:
-    def __init__(self, dados: DadosFutebol, versao: VersaoDados) -> None:
+    def __init__(
+        self,
+        dados: DadosFutebol,
+        versao: VersaoDados,
+        *,
+        crus: DadosCrus | None = None,
+        recorte: Recorte | None = None,
+        agora: datetime | None = None,
+    ) -> None:
         self._dados = dados
         self._versao = versao
+        # As linhas cruas da exportação, sem o ao vivo: o placar ao vivo remonta o repositório a
+        # partir delas, sem baixar os parquets de novo.
+        self._crus = crus
+        self._recorte = recorte or Recorte()
+        self._agora = agora
         self._por_id = {p.id: p for p in dados.partidas}
         self._por_time: dict[str, list[Partida]] = defaultdict(list)
         for partida in dados.partidas:  # já em ordem de início
@@ -60,6 +73,14 @@ class RepositorioMemoria:
 
     async def versao(self) -> VersaoDados:
         return self._versao
+
+    def com_ao_vivo(self, partidas: list[Linha]) -> "RepositorioMemoria":
+        """Um repositório novo, da mesma exportação, com o status e o placar do arquivo ao vivo."""
+        if self._crus is None:
+            raise ValueError("o repositório não guardou os dados crus")
+        crus, aplicadas = sobrepor_ao_vivo(self._crus, partidas)
+        logger.info("placar ao vivo aplicado", partidas=len(partidas), aplicadas=aplicadas)
+        return _de_crus(crus, self._recorte, self._agora, base=self._crus)
 
     async def ligas(self) -> list[Liga]:
         return list(self._dados.ligas.values())
@@ -102,7 +123,7 @@ class RepositorioMemoria:
         jogos = [
             p
             for p in self._dados.partidas
-            if p.liga_id == liga_id and p.temporada == ano and p.placar is not None
+            if p.liga_id == liga_id and p.temporada == ano and _encerrada(p)
         ]
         times: dict[str, TimeResumo] = {}
         # Por time: jogos, vitórias, empates, derrotas e gols pró.
@@ -224,8 +245,8 @@ class RepositorioMemoria:
             temporada=liga.temporada_atual,
             posicao=posicao,
             forma=self._forma(time, antes_de=agora, limite=FORMA_DO_TIME),
-            # Agendada com o horário já passado vira "a confirmar": só as futuras ficam.
-            proximas=[p for p in jogos if p.status == "agendada"][:PROXIMAS],
+            # Agendada com o horário já passado vira "a confirmar": só as futuras e a em andamento.
+            proximas=[p for p in jogos if p.status in {"agendada", "ao_vivo"}][:PROXIMAS],
             em_casa=_desempenho([p for p in da_temporada if p.mandante.id == time_id], time_id),
             fora=_desempenho([p for p in da_temporada if p.visitante.id == time_id], time_id),
         )
@@ -312,7 +333,7 @@ class RepositorioMemoria:
     def _forma(self, time: TimeResumo, *, antes_de: datetime, limite: int) -> list[ResultadoForma]:
         """Os últimos jogos encerrados antes do instante, do mais antigo ao mais recente."""
         encerrados = [
-            p for p in self._por_time.get(time.id, []) if p.placar and p.inicio < antes_de
+            p for p in self._por_time.get(time.id, []) if _encerrada(p) and p.inicio < antes_de
         ]
         return [_resultado_forma(p, time.id) for p in encerrados[-limite:]]
 
@@ -320,7 +341,7 @@ class RepositorioMemoria:
         jogos = [
             p
             for p in self._por_time.get(time.id, [])
-            if p.liga_id == liga_id and p.temporada == ano and p.placar
+            if p.liga_id == liga_id and p.temporada == ano and _encerrada(p)
         ]
         return [_resultado_forma(p, time.id).resultado for p in jogos[-FORMA:]]
 
@@ -330,7 +351,7 @@ class RepositorioMemoria:
         jogos = [
             p
             for p in self._por_time.get(a.id, [])
-            if p.placar
+            if _encerrada(p)
             and {p.mandante.id, p.visitante.id} == {a.id, b.id}
             and (antes_de is None or p.inicio < antes_de)
         ][-limite:]
@@ -344,6 +365,11 @@ class RepositorioMemoria:
             vitorias_b=resultados.count("D"),
             partidas=jogos,
         )
+
+
+def _encerrada(partida: Partida) -> bool:
+    """Um resultado: o ao vivo também tem placar, mas o parcial não conta na tabela nem na forma."""
+    return partida.status == "encerrada" and partida.placar is not None
 
 
 def _resultado_forma(partida: Partida, time_id: str) -> ResultadoForma:
@@ -376,7 +402,7 @@ def _para_o_ticker(noticias: list[Noticia], limite: int) -> list[Noticia]:
 
 
 def _desempenho(jogos: list[Partida], time_id: str) -> Desempenho:
-    formas = [_resultado_forma(p, time_id) for p in jogos if p.placar]
+    formas = [_resultado_forma(p, time_id) for p in jogos if _encerrada(p)]
     return Desempenho(
         jogos=len(formas),
         vitorias=sum(f.resultado == "V" for f in formas),
@@ -396,15 +422,30 @@ def _carregar(fonte: str, recorte: Recorte, agora: datetime | None) -> Repositor
 
 def montar(fonte: str, recorte: Recorte, *, agora: datetime | None = None) -> RepositorioMemoria:
     """Uma carga nova, sem o cache: a recarga precisa ler a fonte de novo."""
-    crus = ler(fonte, recorte)
+    return _de_crus(ler(fonte, recorte), recorte, agora)
+
+
+def aplicar_ao_vivo(repositorio: RepositorioFutebol, partidas: list[Linha]) -> RepositorioFutebol:
+    """O que a carga chama a cada arquivo ao vivo novo."""
+    if not isinstance(repositorio, RepositorioMemoria):
+        raise TypeError("o placar ao vivo só se aplica ao repositório em memória")
+    return repositorio.com_ao_vivo(partidas)
+
+
+def _de_crus(
+    crus: DadosCrus, recorte: Recorte, agora: datetime | None, *, base: DadosCrus | None = None
+) -> RepositorioMemoria:
+    """`base`: as linhas da exportação quando `crus` já tem o ao vivo por cima."""
     dados = normalizar(crus, agora=agora, recorte=recorte)
-    if dados.descartes:
+    if dados.descartes and base is None:  # o ao vivo remonta a cada minuto: o aviso já saiu
         logger.warning(
             "dados de futebol descartados",
             versao=crus.manifesto["version"],
             descartes=dados.descartes,
         )
-    return RepositorioMemoria(dados, versao_dos_dados(crus, dados))
+    return RepositorioMemoria(
+        dados, versao_dos_dados(crus, dados), crus=base or crus, recorte=recorte, agora=agora
+    )
 
 
 def versao_dos_dados(crus: DadosCrus, dados: DadosFutebol) -> VersaoDados:

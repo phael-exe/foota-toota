@@ -16,7 +16,8 @@ from soccer_hub_domain.base import DomainModel
 Resultado = Literal["V", "E", "D"]
 Lado = Literal["mandante", "visitante"]
 # "a_confirmar": agendada com o horário já no passado, sem resultado na fonte.
-StatusPartida = Literal["agendada", "a_confirmar", "encerrada", "adiada", "cancelada"]
+# "ao_vivo": em andamento, com o placar parcial; só "encerrada" conta como resultado.
+StatusPartida = Literal["agendada", "a_confirmar", "ao_vivo", "encerrada", "adiada", "cancelada"]
 TipoZona = Literal["continental", "continental_secundaria", "rebaixamento"]
 
 

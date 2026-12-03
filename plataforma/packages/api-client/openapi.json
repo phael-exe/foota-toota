@@ -501,7 +501,14 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": ["agendada", "a_confirmar", "encerrada", "adiada", "cancelada"],
+                  "enum": [
+                    "agendada",
+                    "a_confirmar",
+                    "ao_vivo",
+                    "encerrada",
+                    "adiada",
+                    "cancelada"
+                  ],
                   "type": "string"
                 },
                 {
@@ -707,7 +714,14 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": ["agendada", "a_confirmar", "encerrada", "adiada", "cancelada"],
+                  "enum": [
+                    "agendada",
+                    "a_confirmar",
+                    "ao_vivo",
+                    "encerrada",
+                    "adiada",
+                    "cancelada"
+                  ],
                   "type": "string"
                 },
                 {
@@ -2427,7 +2441,7 @@
           },
           "status": {
             "type": "string",
-            "enum": ["agendada", "a_confirmar", "encerrada", "adiada", "cancelada"],
+            "enum": ["agendada", "a_confirmar", "ao_vivo", "encerrada", "adiada", "cancelada"],
             "title": "Status"
           },
           "mandante": {

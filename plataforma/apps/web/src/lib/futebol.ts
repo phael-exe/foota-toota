@@ -48,6 +48,7 @@ const SEM_HORARIO = {
 const ROTULO_DO_STATUS: Record<Partida["status"], string> = {
   agendada: "Agendado",
   a_confirmar: "A confirmar",
+  ao_vivo: "Ao vivo",
   encerrada: "Encerrado",
   adiada: "Adiado",
   cancelada: "Cancelado",
@@ -82,7 +83,17 @@ export function cardDaPartida(
       away: { ...away, score: p.placar.visitante },
     };
   }
-  if (p.status === "agendada") {
+  // O ao vivo mostra o placar parcial; sem ele (o arquivo ao vivo ainda sem gols), o horário.
+  if (p.status === "ao_vivo" && p.placar) {
+    return {
+      ...comum,
+      status: "live",
+      date: dia(p.inicio),
+      home: { ...home, score: p.placar.mandante },
+      away: { ...away, score: p.placar.visitante },
+    };
+  }
+  if (p.status === "agendada" || p.status === "ao_vivo") {
     return { ...comum, status: "scheduled", date: dia(p.inicio), time: hora(p.inicio), home, away };
   }
   return { ...comum, status: SEM_HORARIO[p.status], date: dia(p.inicio), home, away };

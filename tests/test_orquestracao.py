@@ -13,7 +13,7 @@ import pytest
 DAGS = Path(__file__).resolve().parent.parent / "orquestracao" / "dags"
 sys.path.insert(0, str(DAGS))
 
-from foota import alerta, publicacao, replay, saude  # noqa: E402
+from foota import alerta, ao_vivo, publicacao, replay, saude  # noqa: E402
 
 
 AGORA = datetime(2026, 11, 12, 15, 0, tzinfo=UTC)
@@ -600,3 +600,55 @@ def test_demonstracao_nao_entra_na_variable_do_intervalo():
     assert modelo.a_registrar(disparar, ["serie_a"], False) == ["epl"]
     assert modelo.a_registrar(disparar, [], True) == []
     assert modelo.a_registrar(disparar, [], False) == disparar
+
+
+# --- ao vivo ------------------------------------------------------------------
+
+
+def test_ao_vivo_vira_o_json_que_a_plataforma_le():
+    import json
+
+    linhas = [
+        {
+            "match_id": "fduk_E0_1",
+            "league_id": "epl",
+            "status": "in_play",
+            "score_home": 1,
+            "score_away": 0,
+            "atualizado_em": AGORA - timedelta(minutes=3),
+        },
+        {
+            "match_id": "fdorg_2",
+            "league_id": "epl",
+            "status": "scheduled",
+            "score_home": None,
+            "score_away": None,
+            "atualizado_em": AGORA - timedelta(hours=1),
+        },
+        # um status que a silver não conhece fica de fora
+        {
+            "match_id": "fdorg_3",
+            "league_id": "epl",
+            "status": "suspended",
+            "score_home": None,
+            "score_away": None,
+            "atualizado_em": AGORA,
+        },
+    ]
+    doc = json.loads(ao_vivo.documento(linhas, AGORA))
+    assert doc["gerado_em"] == "2026-11-12T15:00:00+00:00"
+    assert [p["match_id"] for p in doc["partidas"]] == ["fduk_E0_1", "fdorg_2"]
+    assert doc["partidas"][0] == {
+        "match_id": "fduk_E0_1",
+        "league_id": "epl",
+        "status": "in_play",
+        "score_home": 1,
+        "score_away": 0,
+        "atualizado_em": "2026-11-12T14:57:00+00:00",
+    }
+    assert doc["partidas"][1]["score_home"] is None
+
+
+def test_ao_vivo_le_a_view_no_projeto_e_grava_ao_lado_do_manifesto():
+    assert "`p.gold.partidas_ao_vivo`" in ao_vivo.consulta("p")
+    assert ao_vivo.ARQUIVO == "ao_vivo/partidas.json"

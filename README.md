@@ -219,7 +219,7 @@ dados:
 
 | DAG | Quando | O que faz |
 | --- | --- | --- |
-| `coleta_ao_vivo` | a cada 5 min | coletor das 9 ligas com modelo → Pub/Sub |
+| `coleta_ao_vivo` | a cada 5 min | coletor das 9 ligas com modelo → Pub/Sub; publica o placar ao vivo (`ao_vivo/partidas.json`) para a plataforma |
 | `streaming_janela` | a cada 15 min | liga o Dataflow de 1 h antes de um jogo até 3 h depois e o drena fora da janela |
 | `coleta_noticias` | 06:00 UTC | notícias para o bronze, e o resumo de uma linha de cada uma para o letreiro da plataforma |
 | `stats_diario` | 07:00 UTC | estatísticas de times e jogadores, silver/gold e bucket |
