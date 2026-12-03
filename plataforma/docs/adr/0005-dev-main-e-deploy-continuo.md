@@ -28,9 +28,10 @@ acumular antes de virar produção.
   (`soccer-hub-web`, `soccer-hub-api`, `soccer-hub-mcp` e `soccer-hub-agents`) e o job
   `soccer-hub-migrate` (`infra/run.tf`), e a conta do deploy age como as contas dos quatro
   (`infra/identities.tf`). O `ci.yml` com o job `deploy` e a Workload Identity (`infra/github.tf`
-  e `infra/locals.tf`) são do repositório original da plataforma, não desta cópia dentro do
-  foota-toota: aqui o `.github/workflows/plataforma.yml` da raiz só verifica, e o deploy continua
-  saindo de lá.
+  e `infra/locals.tf`) nasceram no repositório original da plataforma. Desde 03/12/2026 o
+  foota-toota também publica: o job `deploy` do `.github/workflows/plataforma.yml` da raiz entra
+  pelo provedor `foota-toota` (`infra/github.tf`), com a mesma conta e os mesmos passos. Enquanto
+  os dois repositórios publicarem, vale o último deploy.
 - **Sem chave guardada no GitHub:** o job se autentica por Workload Identity Federation. O token
   OIDC do GitHub vira uma credencial de 1 hora da conta `soccer-hub-deployer`. O provedor só aceita
   este repositório (pelo id numérico) e a `main`.

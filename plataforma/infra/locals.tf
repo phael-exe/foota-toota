@@ -26,6 +26,10 @@ locals {
   github_owner_id      = "189178272"
   google_client_id     = "259292887756-2vbru9hd0kqds1lquplshspafmn027aa.apps.googleusercontent.com"
 
+  # O foota-toota (phael-exe/smart-soccer-hub), que também publica a plataforma (ADR 0005).
+  foota_repository_id = "1341887836"
+  foota_owner_id      = "162762534"
+
   # O bucket público do time de dados, no projeto deles (ADR 0010).
   futebol_fonte = "https://storage.googleapis.com/foota-toota-505511"
   # Ligas fora do ar (ids separados por vírgula): mudar aqui e aplicar sobe uma revisão nova da API.

@@ -2,8 +2,9 @@ name: Plataforma
 
 # O crivo do Smart Soccer Hub (plataforma/), que o ci.yml da raiz não cobre: ele exclui a pasta do
 # ruff, do ty e do shellcheck. Roda só quando algo em plataforma/ (ou este arquivo) muda.
-# O deploy da plataforma ainda sai do repositório original dela (infra/github.tf); este workflow
-# só verifica.
+# Num push para a main, depois das checagens, o job `deploy` publica no Cloud Run do projeto
+# smart-soccer-hub (ADR 0005): as quatro imagens com a tag do commit, a migration e os serviços.
+# Entra pela Workload Identity do provedor `foota-toota` (infra/github.tf), sem chave guardada.
 on:
   push:
     paths: ["plataforma/**", ".github/workflows/plataforma.yml"]
@@ -13,7 +14,8 @@ on:
 
 concurrency:
   group: plataforma-${{ github.ref }}
-  cancel-in-progress: true
+  # Na main não cancela: um deploy pela metade deixaria a API e o web em versões diferentes
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -98,3 +100,63 @@ jobs:
         run: |
           terraform init -backend=false -input=false
           terraform validate
+
+  deploy:
+    name: Deploy no Cloud Run
+    needs: [check, terraform]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: plataforma-deploy
+      cancel-in-progress: false
+    env:
+      PROJETO: smart-soccer-hub
+      REGIAO: us-central1
+      REGISTRO: us-central1-docker.pkg.dev/smart-soccer-hub/soccer-hub
+      API_URL: https://soccer-hub-api-259292887756.us-central1.run.app
+    steps:
+      - uses: actions/checkout@v5
+
+      # Nomes, não segredos: o provedor só aceita este repositório na main
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/259292887756/locations/global/workloadIdentityPools/github/providers/foota-toota
+          service_account: soccer-hub-deployer@smart-soccer-hub.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Imagens
+        run: |
+          tag="${GITHUB_SHA::12}"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          gcloud auth configure-docker "${REGISTRO%%/*}" --quiet
+          for app in api mcp agents; do
+            docker build -f "apps/$app/Dockerfile" -t "$REGISTRO/$app:$tag" .
+          done
+          # O rewrite de /api/* do web é gravado no build
+          docker build -f apps/web/Dockerfile --build-arg "API_INTERNAL_URL=$API_URL"             -t "$REGISTRO/web:$tag" .
+          for app in api mcp agents web; do
+            docker push "$REGISTRO/$app:$tag"
+          done
+
+      - name: Migration
+        run: |
+          gcloud run jobs update soccer-hub-migrate --image="$REGISTRO/api:$TAG"             --region="$REGIAO" --project="$PROJETO" --quiet
+          gcloud run jobs execute soccer-hub-migrate --wait             --region="$REGIAO" --project="$PROJETO" --quiet
+
+      - name: Serviços
+        run: |
+          for app in api mcp agents web; do
+            gcloud run services update "soccer-hub-$app" --image="$REGISTRO/$app:$TAG"               --region="$REGIAO" --project="$PROJETO" --quiet
+          done
+
+      - name: Saúde
+        run: |
+          for _ in $(seq 10); do
+            if curl -fsS "$API_URL/api/health"; then exit 0; fi
+            sleep 6
+          done
+          exit 1
