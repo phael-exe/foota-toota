@@ -11,7 +11,7 @@ dependencies = [
     "httpx2==2.13.1",
     "itsdangerous==2.2.0",
     "joserfc==1.8.0",
-    "psycopg[binary]==3.3.6",
+    "psycopg[binary]==3.3.9",
     "pyarrow==25.0.1",
     "pydantic==2.14.1",
     "soccer-hub-domain",
