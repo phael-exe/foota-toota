@@ -134,13 +134,70 @@ ranked AS (
     FROM vote_counts
 ),
 
-links AS (
+links_pass1 AS (
     SELECT source_a, raw_a, source_b, raw_b, votes
     FROM ranked
     WHERE rank_a = 1 AND rank_b = 1
       AND votes >= 3
       AND votes >= 2 * COALESCE(runner_up_a, 0)
       AND votes >= 2 * COALESCE(runner_up_b, 0)
+),
+
+-- Second pass for clubs that only overlap a static snapshot (e.g. promoted EPL clubs in a new
+-- season where Big Balls only holds scheduled fixtures after the snapshot date): matching on the
+-- date alone inflates runner-up votes from other weekend games, but once the opponent is already
+-- linked in pass 1, (league, date, opponent) identifies the fixture uniquely.
+vote_counts_pass2 AS (
+    SELECT source_a, raw_a, source_b, raw_b, COUNT(*) AS votes
+    FROM (
+        SELECT p.source_a, p.home_a AS raw_a, p.source_b, p.home_b AS raw_b
+        FROM pairs p
+        JOIN links_pass1 opp
+          ON opp.source_a = p.source_a AND opp.source_b = p.source_b
+         AND opp.raw_a = p.away_a AND opp.raw_b = p.away_b
+        UNION ALL
+        SELECT p.source_a, p.away_a AS raw_a, p.source_b, p.away_b AS raw_b
+        FROM pairs p
+        JOIN links_pass1 opp
+          ON opp.source_a = p.source_a AND opp.source_b = p.source_b
+         AND opp.raw_a = p.home_a AND opp.raw_b = p.home_b
+    )
+    GROUP BY source_a, raw_a, source_b, raw_b
+),
+
+ranked_pass2 AS (
+    SELECT
+        *,
+        ROW_NUMBER() OVER (PARTITION BY source_a, raw_a, source_b ORDER BY votes DESC) AS rank_a,
+        ROW_NUMBER() OVER (PARTITION BY source_b, raw_b, source_a ORDER BY votes DESC) AS rank_b,
+        NTH_VALUE(votes, 2) OVER (
+            PARTITION BY source_a, raw_a, source_b ORDER BY votes DESC
+            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS runner_up_a,
+        NTH_VALUE(votes, 2) OVER (
+            PARTITION BY source_b, raw_b, source_a ORDER BY votes DESC
+            ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS runner_up_b
+    FROM vote_counts_pass2
+),
+
+links_pass2 AS (
+    SELECT source_a, raw_a, source_b, raw_b, votes
+    FROM ranked_pass2 r
+    WHERE rank_a = 1 AND rank_b = 1
+      AND votes >= 3
+      AND votes >= 2 * COALESCE(runner_up_a, 0)
+      AND votes >= 2 * COALESCE(runner_up_b, 0)
+      AND NOT EXISTS (
+          SELECT 1
+          FROM links_pass1 l
+          WHERE l.source_a = r.source_a AND l.source_b = r.source_b
+            AND (l.raw_a = r.raw_a OR l.raw_b = r.raw_b)
+      )
+),
+
+links AS (
+    SELECT * FROM links_pass1
+    UNION ALL
+    SELECT * FROM links_pass2
 ),
 
 -- Every club id a source uses, with its newest name, league and Football-Data.org details
